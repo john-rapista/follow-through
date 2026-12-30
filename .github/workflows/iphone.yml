@@ -35,6 +35,7 @@ jobs:
           xcrun simctl install "$ID" sim/Build/Products/Release-iphonesimulator/Janus.app
           xcrun simctl launch "$ID" nz.janus.app -glass; sleep 110; xcrun simctl io "$ID" screenshot shot-glass.png
           xcrun simctl ui "$ID" appearance dark; sleep 12; xcrun simctl io "$ID" screenshot shot-glass-dark.png
+          xcrun simctl terminate "$ID" nz.janus.app; xcrun simctl launch "$ID" nz.janus.app -glassplain; sleep 45; xcrun simctl io "$ID" screenshot shot-glass-plain.png
           { xcrun simctl list runtimes; xcrun simctl spawn "$ID" log show --last 5m --style compact --predicate 'eventMessage CONTAINS "JANUS"'; } > shot-glass.txt || true
       - name: Put the file where it can be downloaded
         env: {GH_TOKEN: "${{ github.token }}"}
