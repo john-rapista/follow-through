@@ -29,10 +29,11 @@ jobs:
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" sim/Build/Products/Release-iphonesimulator/Janus.app
           xcrun simctl launch "$ID" nz.janus.app -panel; sleep 6; xcrun simctl io "$ID" screenshot shot-panel.png
-          xcrun simctl terminate "$ID" nz.janus.app; xcrun simctl launch "$ID" nz.janus.app; sleep 25; xcrun simctl io "$ID" screenshot shot-app.png
+          xcrun simctl terminate "$ID" nz.janus.app; xcrun simctl launch "$ID" nz.janus.app; sleep 40; xcrun simctl io "$ID" screenshot shot-app.png; sleep 60; xcrun simctl io "$ID" screenshot shot-app2.png
+          xcrun simctl spawn "$ID" log show --last 4m --style compact --predicate 'eventMessage CONTAINS "JANUS"' > shot-log.txt || true
           xcrun simctl terminate "$ID" nz.janus.app; xcrun simctl launch "$ID" nz.janus.app -demo; sleep 8; xcrun simctl launch "$ID" com.apple.Preferences; sleep 5; xcrun simctl io "$ID" screenshot shot-island.png
       - name: Put the file where it can be downloaded
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           gh release view iphone >/dev/null 2>&1 || gh release create iphone --title "Janus for iPhone" --notes "The iPhone app file, for installing with Sideloadly." --latest=false
-          gh release upload iphone Janus.ipa $(ls shot-*.png 2>/dev/null) --clobber
+          gh release upload iphone Janus.ipa $(ls shot-* 2>/dev/null) --clobber
