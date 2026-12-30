@@ -1,0 +1,110 @@
+'use strict';
+/* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
+window.Family=(()=>{
+  const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  const app=document.documentElement.dataset.app;
+  const NAMES={plan:'Habits',loaded:'Loaded',money:'Money'},URLS={plan:'./',loaded:'loaded.html',money:'money.html'};
+  const I={plan:'<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.6"/>',loaded:'<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>',money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M7 15h3"/>'};
+  const svg=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+  const bar=document.createElement('div');bar.id='fam';
+  bar.innerHTML=`<button data-fam="extra" aria-label="Discover">${svg('<circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z"/>')}</button><button class="ttl" data-fam="menu" aria-haspopup="true" aria-expanded="false"></button><button data-fam="more" aria-label="${app==='money'?'Menu':'Settings'}">${svg('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`;
+  const left=bar.querySelector('[data-fam=extra]'),compass=left.innerHTML,ttl=bar.querySelector('.ttl'),chev=svg('<path d="M5 9l7 7 7-7"/>');
+  /* The name pulls down a curtain with the three apps as circles, like the day circles */
+  const GK='followthrough.glance',day=()=>new Date().toDateString();
+  const glances=()=>{try{return JSON.parse(LS(GK))||{}}catch(e){return{}}};
+  const drop=document.createElement('div');drop.id='drop';drop.hidden=true;document.body.append(drop);let shut;
+  const show=v=>{clearTimeout(shut);ttl.setAttribute('aria-expanded',v);
+    if(v){drop.className='';drop.innerHTML=`<div class="tray"><button type="button" class="cur" data-fam="menu" aria-label="Close"><b>${NAMES[app]}</b>${chev}</button><div class="trio">${Object.keys(NAMES).map(k=>k===app?`<button type="button" data-fam="menu" aria-current="true"><i>${svg(I[k])}</i>${NAMES[k]}</button>`:`<a href="${URLS[k]}"><i>${svg(I[k])}</i>${NAMES[k]}</a>`).join('')}</div></div>`;drop.hidden=false}
+    else if(!drop.hidden){drop.className='bye';shut=setTimeout(()=>drop.hidden=true,235)}};
+  drop.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();a.classList.add('go');const h=a.getAttribute('href');return setTimeout(()=>F.visit(h),110)}if(e.target===drop)show(false)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drop.hidden)show(false)});addEventListener('pageshow',()=>{drop.hidden=true;ttl.setAttribute('aria-expanded','false')});
+  /* second-level pages: the bar turns into a back button and the page's name */
+  let sub=null;const syncBar=()=>{const p=F.page?F.page():null,n=p?p.title:'';if(n===sub)return;sub=n;document.documentElement.classList.toggle('sub',!!p);left.dataset.fam=p?'back':'extra';left.setAttribute('aria-label',p?'Back':'Discover');left.innerHTML=p?svg('<path d="M15 5l-7 7 7 7"/>'):compass;ttl.innerHTML=p?esc(n):NAMES[app]+chev;ttl.disabled=!!p;p?ttl.removeAttribute('aria-label'):ttl.setAttribute('aria-label',NAMES[app]+'. Switch app')};
+  const F={bar,on:{},
+    glance(t){try{const g=glances();g[app]=[t,day()];localStorage.setItem(GK,JSON.stringify(g))}catch(e){}},
+    /* a heading with one number beside it, used instead of a row of figures */
+    line:(name,n)=>`<div class="sect"><h2>${esc(name)}</h2><span>${esc(n)}</span></div>`,
+    /* one row of a menu, the same in every app */
+    row:(icon,name,desc,attrs)=>`<button type="button" class="mrow" ${attrs}><span class="mi" aria-hidden="true">${icon}</span><span class="mt"><b>${esc(name)}</b><small>${esc(desc)}</small></span></button>`,
+    /* one circle a day: [label, number, state, extra attributes] */
+    week:d=>`<div class="circ">${d.map(([l,n,s,x])=>`<button class="${s}" ${x||''}><i>${esc(n)}</i>${esc(l)}</button>`).join('')}</div>`};
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-fam]');if(!b)return;
+    if(b.dataset.fam==='back'){const p=F.page&&F.page();if(p)p.back();return}
+    if(b.dataset.fam==='menu')return show(drop.hidden||drop.className==='bye');
+    const f=F.on[b.dataset.fam];if(f)f()});
+  /* no pinch, double-tap or trackpad zoom */
+  for(const t of['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},{passive:false});
+  addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+  /* our own date picker, used for every date field in every app */
+  const p2=n=>String(n).padStart(2,'0'),key=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+  const parse=v=>{const m=/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(v||'');return m?new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)):null};
+  const LONG={weekday:'short',day:'numeric',month:'short',year:'numeric'};
+  let cal,pick;
+  function drawCal(){
+    const{y,m,mode,sel,time,clear}=pick,now=key(new Date()),nm=new Date(y,m,1).toLocaleDateString('en-NZ',{month:'long',year:'numeric'});let g='';
+    if(mode==='months'){g='<div class="cm">'+Array.from({length:12},(_,i)=>`<button type="button" data-cal="m${i}" ${i===m?'aria-pressed="true"':''}>${new Date(y,i,1).toLocaleDateString('en-NZ',{month:'short'})}</button>`).join('')+'</div>'}
+    else{const off=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();g='<div class="cd">'+['M','T','W','T','F','S','S'].map(d=>`<span>${d}</span>`).join('')+'<span></span>'.repeat(off)+Array.from({length:days},(_,i)=>{const k=y+'-'+p2(m+1)+'-'+p2(i+1);return`<button type="button" data-cal="${k}" class="${k===now?'now':''}" ${sel&&key(sel)===k?'aria-pressed="true"':''} aria-label="${new Date(y,m,i+1).toLocaleDateString('en-NZ',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}">${i+1}</button>`}).join('')+'</div>'}
+    const h=sel||new Date();
+    cal.innerHTML=`<div class="shead"><button type="button" data-cal="close" aria-label="Back">${svg('<path d="M15 5l-7 7 7 7"/>')}</button><h2>${esc(pick.label)}</h2></div><div class="ch"><button type="button" data-cal="prev" aria-label="Previous ${mode==='months'?'year':'month'}">${svg('<path d="M15 5l-7 7 7 7"/>')}</button><button type="button" class="cn" data-cal="mode">${mode==='months'?y:nm}</button><button type="button" data-cal="next" aria-label="Next ${mode==='months'?'year':'month'}">${svg('<path d="M9 5l7 7-7 7"/>')}</button></div>${g}${time?`<div class="ct"><span>Time</span><button type="button" data-cal="h-" aria-label="Hour earlier">−</button><b>${h.toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'})}</b><button type="button" data-cal="h+" aria-label="Hour later">+</button><button type="button" data-cal="n+" class="mini5">+5 min</button></div>`:''}<div class="cf"><button type="button" data-cal="today">Today</button>${clear?'<button type="button" data-cal="clear">Clear</button>':''}${time?'<button type="button" data-cal="close">Done</button>':''}</div>`;
+  }
+  function setDate(v){const i=pick.input;i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}
+  const out=d=>key(d)+(pick.time?'T'+p2(d.getHours())+':'+p2(d.getMinutes()):'');
+  const flip=(sel,d)=>Motion.month(cal.querySelector(sel),d);
+  function onCal(c){
+    if(c==='close')return cal.close();if(c==='mode'){pick.mode=pick.mode==='months'?'':'months';drawCal();return flip('.cd,.cm',0)}
+    if(c==='prev'||c==='next'){const k=c==='next'?1:-1;if(pick.mode==='months')pick.y+=k;else{const d=new Date(pick.y,pick.m+k,1);pick.y=d.getFullYear();pick.m=d.getMonth()}drawCal();return flip('.cd,.cm',k)}
+    if(/^m\d/.test(c)){pick.m=+c.slice(1);pick.mode='';drawCal();return flip('.cd',0)}
+    if(c==='clear'){setDate('');return cal.close()}
+    const base=pick.sel||new Date();
+    if(c==='h-'||c==='h+'||c==='n+'){const d=new Date(base);c==='n+'?d.setMinutes(Math.floor(d.getMinutes()/5)*5+5):d.setHours(d.getHours()+(c==='h+'?1:-1));pick.sel=d;pick.y=d.getFullYear();pick.m=d.getMonth();setDate(out(d));return drawCal()}
+    const d=c==='today'?new Date():parse(c);if(pick.time)d.setHours(base.getHours(),base.getMinutes(),0,0);pick.sel=d;pick.y=d.getFullYear();pick.m=d.getMonth();setDate(out(d));pick.time?drawCal():cal.close();
+  }
+  function openCal(input,label){
+    if(!cal){cal=document.createElement('dialog');cal.id='cal';document.body.append(cal);cal.addEventListener('click',e=>{e.stopPropagation();if(e.target===cal)return cal.close();const b=e.target.closest('[data-cal]');if(b)onCal(b.dataset.cal)});cal.addEventListener('close',e=>e.stopPropagation())}
+    const v=parse(input.value),d=v||new Date();pick={input,label,sel:v,y:d.getFullYear(),m:d.getMonth(),mode:'',time:input.type==='datetime-local',clear:input.matches('[name=by],[data-f=date]')&&!!v};drawCal();cal.showModal();
+  }
+  const VAL=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  function dress(i){
+    if(i.dataset.dressed)return;i.dataset.dressed=1;const b=document.createElement('button');b.type='button';b.className='datebtn';
+    const lab=i.closest('label')||(i.id&&document.querySelector(`label[for="${i.id}"]`))||i.previousElementSibling,name=(lab?(lab.firstChild&&lab.firstChild.textContent||lab.textContent):'Date').trim().split('(')[0].trim()||'Date';
+    const paint=()=>{const d=parse(VAL.get.call(i));b.innerHTML=`<span>${d?d.toLocaleDateString('en-NZ',i.type==='datetime-local'?{day:'numeric',month:'short'}:LONG)+(i.type==='datetime-local'?', '+d.toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'}):''):'Choose a date'}</span>${svg('<rect x="4" y="6" width="16" height="14" rx="3"/><path d="M4 10.5h16M8.5 3.5V7M15.5 3.5V7"/>')}`;b.classList.toggle('empty',!d);b.setAttribute('aria-label',name+', '+b.textContent)};
+    Object.defineProperty(i,'value',{configurable:true,get(){return VAL.get.call(i)},set(v){VAL.set.call(i,v);paint()}});
+    i.style.display='none';i.after(b);b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openCal(i,name)});paint();
+  }
+  const dressAll=()=>document.querySelectorAll('input[type=date]:not([data-dressed]),input[type=datetime-local]:not([data-dressed])').forEach(dress);
+  new MutationObserver(dressAll).observe(document.documentElement,{subtree:true,childList:true});dressAll();
+  /* slide the bubble to the chosen tab */
+  const nav=()=>document.querySelector('nav#nav,nav.tabs,nav#tabs');
+  const track=()=>{const n=nav();if(!n)return;const b=[...n.querySelectorAll('button')];if(!b.length)return;const i=b.findIndex(x=>x.matches('[aria-current=page],[aria-current=true]'));
+    if(i>=0)n.style.setProperty('--i',i);n.style.setProperty('--on',i>=0?1:0);
+    syncBar();
+    const deep=!!(F.page&&F.page()),now=i+(deep?F.page().title:'');if(at!==null&&at!==now){Motion.enter(deep!==wasDeep?(deep?'up':'down'):i<wasI?'prev':'next');Motion.tab()}at=now;wasI=i;wasDeep=deep};
+  /* every page change, in every app, is handed to motion.js with the direction of travel */
+  let at=null,wasI=0,wasDeep=false;
+  F.enter=Motion.enter;F.sync=()=>track();
+  F.visit=h=>{const a=document.createElement('a');a.href=h;a.hidden=true;document.body.append(a);a.click();a.remove()};
+  /* Discover belongs to the app that is open. Habits has its own page; Loaded and Money use this one. */
+  if(app!=='plan'){let dt=0,D;const TK='followthrough.tried',tried=()=>{try{return JSON.parse(LS(TK))||{}}catch(e){return{}}};
+    const TICK=svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),draw=()=>{const all=window.DISCOVER[app],[,note,rows]=all[dt],t=tried();
+      D.innerHTML=`<div class="shead"><button type="button" data-d="close" aria-label="Back">${svg('<path d="M15 5l-7 7 7 7"/>')}</button><h2>Discover</h2></div><div class="dtabs" role="group" aria-label="Topic">${all.map((x,i)=>`<button type="button" data-d="t${i}" aria-pressed="${i===dt}">${x[0]}</button>`).join('')}</div><div class="dl2"><p>${esc(note)}</p>${rows.map(([n,w,k],i)=>{const on=!!t[n],in_=`<span><b>${esc(n)}</b><small>${esc(w)}</small></span>`;return`<div class="dr ${on?'on':''}"><button type="button" class="dk" data-d="k${i}" aria-pressed="${on}" aria-label="Tick ${esc(n)}"><i>${TICK}</i></button><button type="button" class="dm" data-d="${k==='go'?'g':'k'}${i}" ${k==='go'?'':'tabindex="-1"'}>${in_}${k==='go'?`<em>${svg('<path d="M9 5l7 7-7 7"/>')}</em>`:''}</button></div>`}).join('')}</div>`};
+    F.on.extra=()=>{if(!D){D=document.createElement('dialog');D.id='disc';document.body.append(D);D.addEventListener('click',e=>{if(e.target===D)return D.close();const b=e.target.closest('[data-d]');if(!b)return;const c=b.dataset.d,i=+c.slice(1);if(c==='close')return D.close();
+        if(c[0]==='t'){const d=i>dt?1:-1;if(i===dt)return;dt=i;draw();return Motion.month(D.querySelector('.dl2'),d)}
+        const n=window.DISCOVER[app][dt][2][i][0];if(c[0]==='g'){D.close();return F.open&&F.open(n)}
+        const t=tried();t[n]?delete t[n]:t[n]=1;try{localStorage.setItem(TK,JSON.stringify(t))}catch(x){}const r=b.closest('.dr');r.classList.toggle('on',!!t[n]);r.querySelector('.dk').setAttribute('aria-pressed',!!t[n]);if(t[n])Motion.done(r.querySelector('i'))})}
+      draw();if(!D.open)D.showModal();D.scrollTop=0;if(document.activeElement&&D.contains(document.activeElement))document.activeElement.blur()}}
+  /* Bends what is behind the bar at its edges, as real glass does. Only Chrome-based browsers can do this; Safari keeps the frosted version. */
+  function lens(){
+    const n=nav();if(!n||!n.offsetWidth||!(navigator.userAgentData&&navigator.userAgentData.brands.some(b=>b.brand==='Chromium')))return;
+    const w=n.offsetWidth,h=n.offsetHeight,r=h/2,edge=17,c=document.createElement('canvas');c.width=w;c.height=h;
+    const g=c.getContext('2d'),d=g.createImageData(w,h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const cx=Math.max(r,Math.min(w-r,x+.5)),dx=x+.5-cx,dy=y+.5-r,l=Math.hypot(dx,dy)||1,k=Math.max(0,1-(r-l)/edge),m=l>r?0:k*k,i=(y*w+x)*4;d.data[i]=128-dx/l*m*127;d.data[i+1]=128-dy/l*m*127;d.data[i+2]=128;d.data[i+3]=255}
+    g.putImageData(d,0,0);let s=document.getElementById('lenssvg');if(!s){s=document.createElement('div');s.id='lenssvg';s.style.cssText='position:absolute;width:0;height:0;overflow:hidden';document.body.append(s)}
+    s.innerHTML=`<svg width="0" height="0" aria-hidden="true"><filter id="lens" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" x="0" y="0" width="${w}" height="${h}" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="46" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
+    document.documentElement.classList.add('lens');
+  }
+  const start=()=>{const n=nav();if(!n)return;track();new MutationObserver(track).observe(n,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-current']});lens();let t;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(lens,200)});if(!n.offsetWidth)new ResizeObserver((_,o)=>{if(n.offsetWidth){o.disconnect();lens()}}).observe(n)};
+  document.readyState==='loading'?document.addEventListener('DOMContentLoaded',start):start();
+  return F;
+})();
