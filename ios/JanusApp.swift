@@ -68,9 +68,17 @@ final class Browser: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScr
         if let u = a.request.url { UIApplication.shared.open(u) }; return nil
     }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
+        NSLog("JANUS could not load: %@", e.localizedDescription)
         let c = (e as NSError).code; if c != NSURLErrorCancelled && c != 102 { retry.isHidden = false }
     }
-    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { NSLog("JANUS page stopped, loading again"); w.reload() }
+    func webView(_ w: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { NSLog("JANUS start %@", w.url?.absoluteString ?? "") }
+    func webView(_ w: WKWebView, didCommit n: WKNavigation!) { NSLog("JANUS commit") }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        NSLog("JANUS finish")
+        w.evaluateJavaScript("[window.FTV, document.body ? document.body.innerText.slice(0, 80) : '', !!document.querySelector('#hello'), innerWidth + 'x' + innerHeight].join(' | ')") { r, e in NSLog("JANUS page: %@ %@", String(describing: r), String(describing: e)) }
+    }
+    func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { NSLog("JANUS failed %@", e.localizedDescription) }
 
     // saving a backup: the file goes to the usual share screen
     func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
