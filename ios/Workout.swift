@@ -1,4 +1,5 @@
 import ActivityKit
+import AudioToolbox
 import AVFoundation
 import Foundation
 import UIKit
@@ -97,6 +98,7 @@ import UserNotifications
             guard !Task.isCancelled else { return }
             try? ses.setCategory(.playback, options: [.mixWithOthers, .duckOthers])
             self.alarm?.play()
+            AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
             if var s = self.state { s.restEnd = nil; s.restStart = nil; self.state = s; self.show() }
             try? await Task.sleep(for: .seconds(4))
             guard !Task.isCancelled else { return }
@@ -122,7 +124,11 @@ import UserNotifications
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "rest", content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: sec, repeats: false)))
     }
 
-    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [] }
+    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { n.request.identifier == "rest" ? [] : [.banner, .list, .sound] }
+    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
+        guard r.notification.request.identifier != "rest", let path = r.notification.request.content.userInfo["url"] as? String else { return }
+        await MainActor.run { Reminders.tapped(path) }
+    }
 
     /// one second of silence
     private static let nothing: Data = {
