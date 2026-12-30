@@ -191,7 +191,7 @@ ${phases().filter(p=>p.to>=today()).map(p=>`<label>${esc(p.name)} <span class="s
   been(b){const k='meta/been-'+b.dataset.i;put(k,get(k)?null:today());render();if(get(k))toast('Been there')},
   eng(b){const k='meta/eng-'+b.dataset.i;put(k,get(k)?null:today());render();if(get(k))toast('Done')},
   add(){sheet(`<h2>Add</h2><button class="row" data-a="book"><span>Finished book</span></button><button class="row" data-a="msedit" data-p="life"><span>Step in my plan</span></button><button class="row" data-a="habit"><span>Habit</span></button>${CANCEL}`)},
-  settings(){const r=Family.row,pay=get('meta/payday');sheet(`<h2>Menu</h2><div class="mg">${r('🚩','Plan','Goals and steps for the year','data-a="mgo" data-v="plan"')}${today()>=startDate()?r('📝','Check in','Look back at your week',`data-a="checkin" data-v="${monday(today()>endDate()?endDate():today())}"`):''}${r('⏸️','Pause','A minute before you reply','data-a="pause"')}${r('🧭','Discover','Books, places and English','data-a="mgo" data-v="ideas"')}</div><div class="mg">${r('💰','Payday',pay?'Every 14 days from '+fmt(pay,{day:'numeric',month:'long'}):'Not set yet','data-a="payday"')}${r('☁️','Private sync',sync.state,'data-a="syncform"')}${r('💾','Export a backup','Save a copy to your files','data-a="backup"')}${r('📥','Load a plan or backup','Bring in a saved file','data-a="pick"')}${r('🗑️','Erase from this phone','Removes your habits and history','data-a="wipe"')}</div>`);S.classList.add('menu')},
+  settings(){const r=Family.row,pay=get('meta/payday');sheet(`<h2>Menu</h2><div class="mg">${r('🚩','Plan','Goals and steps for the year','data-a="mgo" data-v="plan"')}${today()>=startDate()?r('📝','Check in','Look back at your week',`data-a="checkin" data-v="${monday(today()>endDate()?endDate():today())}"`):''}${r('⏸️','Pause','A minute before you reply','data-a="pause"')}${r('🧭','Discover','Books, places and English','data-a="mgo" data-v="ideas"')}</div><div class="mg">${r('💰','Payday',pay?'Every 14 days from '+fmt(pay,{day:'numeric',month:'long'}):'Not set yet','data-a="payday"')}${r('☁️','Private sync',Sync.state,'data-a="syncform"')}${r('💾','Export a backup','Save a copy to your files','data-a="backup"')}${r('📥','Load a plan or backup','Bring in a saved file','data-a="pick"')}${r('🗑️','Erase from this phone','Removes your habits and history','data-a="wipe"')}</div><p class="ver">Version ${window.FTV}</p>`);S.classList.add('menu')},
   mgo(b){close();A.tab(b)},
   pick(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.id='pickfile';i.hidden=true;i.onchange=async()=>{if(i.files[0])bring(await i.files[0].text());i.remove()};document.body.append(i);i.click()},
   paste(){sheet(`<h2>Paste your plan</h2><label>Plan text<textarea name="txt" style="min-height:180px"></textarea></label><button class="btn" data-a="pastesave">Load plan</button>${CANCEL}`)},
@@ -200,41 +200,38 @@ ${phases().filter(p=>p.to>=today()).map(p=>`<label>${esc(p.name)} <span class="s
     try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}
     const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
   wipe(){sheet(`<h2>Erase from this phone?</h2><p class="soft">This removes your plan, history and sync details from this phone. Loaded and Money keep their data. A synced copy on GitHub stays there.</p><button class="btn quiet warn" data-a="wipeyes">Erase everything</button>${CANCEL}`)},
-  wipeyes(){clearTimeout(sync.timer);kv={};cfg=null;sync.state='Off';try{localStorage.removeItem('followthrough.glance');localStorage.removeItem(KEY);localStorage.removeItem(CFG);}catch(e){}close();render()},
-  syncform(){const c=cfg||{};sheet(`<h2>Private sync</h2><p class="soft">Saves an encrypted copy to a private GitHub repository. GitHub cannot read it without your passphrase.</p>${cfg?`<p style="margin-top:10px">${esc(sync.state)}</p>`:''}
+  wipeyes(){Sync.off();kv={};try{localStorage.removeItem('followthrough.glance');localStorage.removeItem(KEY);}catch(e){}close();render()},
+  syncform(){const cfg=Sync.cfg(),c=cfg||{};sheet(`<h2>Private sync</h2><p class="soft">Keeps Habits, Loaded and Money the same on your phones. It saves encrypted copies to a private GitHub repository, which GitHub cannot read without your passphrase.</p>${cfg?`<p style="margin-top:10px">${esc(Sync.state)}</p>`:''}
 <label>Repository <span class="soft">For example yourname/follow-through-data</span><input name="repo" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(c.repo||'')}"></label><label>Access token<input name="token" type="password" autocomplete="off" value="${esc(c.token||'')}"></label><label>Passphrase <span class="soft">At least 12 characters. If you lose it, the synced copy cannot be opened.</span><input name="pass" type="password" autocomplete="off" value="${esc(c.pass||'')}"></label><button class="btn" data-a="syncsave">${cfg?'Save and sync now':'Turn on sync'}</button>${cfg?'<button class="btn quiet warn" data-a="syncoff">Turn off sync</button>':''}${CANCEL}`)},
   async syncsave(b){const c={repo:val('repo').replace(/^https:\/\/github\.com\//,'').replace(/(\.git)?\/?$/,''),token:val('token'),pass:val('pass')};
     if(!/^[\w.-]+\/[\w.-]+$/.test(c.repo))return err('Write the repository as yourname/repository.');if(!c.token)return err('Add the access token.');if(c.pass.length<12)return err('Use a passphrase of at least 12 characters.');
     b.disabled=true;b.textContent='Syncing';
-    try{await syncWith(c);cfg=c;localStorage.setItem(CFG,JSON.stringify(c));sync.state='Synced '+time();close();render();toast('Sync is on')}
+    try{await Sync.turnOn(c);close();render();toast('Sync is on')}
     catch(e){err(e instanceof TypeError?'Could not reach GitHub. Check your connection.':e.message);b.disabled=false;b.textContent='Try again'}},
-  syncoff(){cfg=null;sync.state='Off';clearTimeout(sync.timer);localStorage.removeItem(CFG);close();toast('Sync is off')}
+  syncoff(){Sync.off();close();toast('Sync is off')}
 };
 const time=()=>new Date().toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});
 function bring(t){
   try{const j=JSON.parse(t);if(j.app!=='follow-through'||typeof j.data!=='object')throw 0;kv=merge(kv,j.data);persist();onChange();pullLinks();if(S.open)close();render();scrollTo(0,0);toast('Plan loaded');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
   catch(e){if(S.open&&S.querySelector('[name=txt]'))err('That is not a Follow Through plan. Copy the whole file and try again.');else toast('That file is not a Follow Through plan')}
 }
-async function autoSync(){
-  if(!cfg)return;if(sync.busy){onChange();return}sync.busy=true;
-  try{await syncWith(cfg);sync.state='Synced '+time();if(!S.open)render()}catch(e){sync.state=e instanceof TypeError?'Waiting for a connection':e.message}
-  sync.busy=false;
-}
-onChange=()=>{if(!cfg)return;clearTimeout(sync.timer);sync.timer=setTimeout(autoSync,4000)};
+onChange=()=>Sync.touch();
+Sync.widget=()=>habits().length?JSON.stringify(widgetData()):'{}';
+Sync.changed=()=>{pullLinks();if(!S.open)render()};Sync.say=toast;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!A[b.dataset.a])return;const n=b.dataset.a,was=S.open,o=opened,from=cur;A[n](b);if(opened>o&&n!=='sheetback'){if(was&&from)trail.push(from);else trail=[];cur=[n,{...b.dataset}]}});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(sync.timer){clearTimeout(sync.timer);sync.timer=null;autoSync()}return}
+  if(document.hidden)return;
   const n=pullLinks();if(today()!==lastToday){lastToday=today();day=today();wk=monday(today());if(!S.open)render()}else if(n&&!S.open)render();
-  autoSync();
 });
-addEventListener('online',autoSync);
 $('#famslot').append(Family.bar);Family.on.extra=()=>habits().length?A.tab({dataset:{v:'ideas'}}):A.pick();
 Family.page=()=>SUB[tab]&&habits().length?{title:SUB[tab],back:goBack}:null;
 addEventListener('popstate',()=>{if(SUB[tab]&&!(history.state&&history.state.sub))leave()});
 Family.on.more=()=>{trail=[];cur=['settings',{}];A.settings()};
 
-pullLinks();render();autoSync();
+pullLinks();render();
+Sync.attach('plan',{get:()=>kv,set(m){kv=merge(kv,m);persist()},reread(){kv=merge(kv,load(KEY)||{})}});
+if((window.__hash||location.hash)==='#sync'){try{history.replaceState(null,'','./')}catch(e){}trail=[];cur=['syncform',{}];A.syncform()}
 if((window.__hash||location.hash)==='#ideas'){try{history.replaceState(null,'','./')}catch(e){}if(habits().length){prev='today';tab='ideas';render()}}
-addEventListener('pageshow',e=>{if(e.persisted){pullLinks();if(!S.open)render()}});
+addEventListener('pageshow',e=>{if(e.persisted){kv=merge(kv,load(KEY)||{});pullLinks();if(!S.open)render()}});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

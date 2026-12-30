@@ -1,7 +1,7 @@
 'use strict';
 /* Data is a flat map: key -> [value, time changed]. The newest change to each key wins,
    so two devices can be merged safely. A null value means deleted. */
-const KEY='followthrough.data', CFG='followthrough.sync';
+const KEY='followthrough.data';
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 let kv=load(KEY)||{};
 let onChange=()=>{};
@@ -109,47 +109,3 @@ function pullLinks(){
   return n;
 }
 
-/* Private sync: one encrypted file, plus counts only for the widget */
-const b64=u=>{let s='';u=new Uint8Array(u);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
-const unb64=s=>Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0));
-async function keyFrom(pass,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:310000},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-async function seal(o,pass){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
-  const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyFrom(pass,salt),new TextEncoder().encode(JSON.stringify(o)));
-  return JSON.stringify({v:1,salt:b64(salt),iv:b64(iv),data:b64(c)})}
-async function unseal(t,pass){const j=JSON.parse(t);
-  try{return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(j.iv)},await keyFrom(pass,unb64(j.salt)),unb64(j.data))))}
-  catch(e){throw Error('That passphrase does not open the saved copy. Use the one you set on your first device.')}}
-
-let cfg=load(CFG);
-const sync={state:cfg?'Not synced yet':'Off',busy:false,timer:null};
-async function gh(c,path,opt={}){
-  const r=await fetch('https://api.github.com/repos/'+c.repo+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
-  if(r.status===401)throw Error('GitHub did not accept the token. It may have expired.');
-  if(r.status===403)throw Error('The token cannot write to this repository. Give it Contents: read and write.');
-  return r;
-}
-async function readFile(c,n){const r=await gh(c,'/contents/'+n);if(r.status===404)return{};if(!r.ok)throw Error('GitHub returned error '+r.status+'.');
-  const j=await r.json();return{sha:j.sha,text:new TextDecoder().decode(unb64(j.content))}}
-const writeFile=(c,n,text,sha)=>gh(c,'/contents/'+n,{method:'PUT',body:JSON.stringify({message:'Update',content:b64(new TextEncoder().encode(text)),...(sha?{sha}:{})})});
-const same=(a,b)=>{const x=Object.keys(a),y=Object.keys(b);return x.length===y.length&&x.every(k=>b[k]&&b[k][1]===a[k][1])};
-async function syncWith(c){
-  const r=await gh(c,'');
-  if(r.status===404)throw Error('Repository not found. Check the name, and that the token includes it.');
-  if(!r.ok)throw Error('GitHub returned error '+r.status+'.');
-  if((await r.json()).private!==true)throw Error('That repository is public. Choose a private one.');
-  for(let i=0;i<4;i++){
-    const f=await readFile(c,'data.enc.json');
-    const remote=f.text?await unseal(f.text,c.pass):{};
-    kv=merge(kv,remote);persist();
-    if(!same(kv,remote)){
-      const w=await writeFile(c,'data.enc.json',await seal(kv,c.pass),f.sha);
-      if(w.status===409||w.status===422)continue;
-      if(!w.ok)throw Error('Could not save to GitHub (error '+w.status+').');
-    }
-    const wd=JSON.stringify(widgetData()),g=await readFile(c,'widget.json');
-    if(g.text!==wd)await writeFile(c,'widget.json',wd,g.sha);
-    return;
-  }
-  throw Error('Another device was saving at the same time. Try again.');
-}

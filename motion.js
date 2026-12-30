@@ -48,11 +48,11 @@ window.Motion=(()=>{
   const parts=v=>{let k=[...v.children];for(let i=0;i<2&&k.length&&k.length<4;i++){const big=k.reduce((a,b)=>b.offsetHeight>a.offsetHeight?b:a);if(big.children.length<2||big.matches('.row,.ms,.p,svg,table'))break;k=k.flatMap(x=>x===big?[...x.children]:[x])}return k.filter(x=>x.offsetHeight&&seen(x)&&getComputedStyle(x).position!=='fixed'&&getComputedStyle(x).position!=='sticky').slice(0,14)};
   /* One rule everywhere: the three buttons, the compass, + and the menu bring things up from the bottom, and closing drops them back down.
      Tabs go sideways. Opening something inside a page goes sideways, and back undoes whichever it was. */
-  let lifted=false,trail=[];const RISE={duration:340,easing:'cubic-bezier(.2,.85,.25,1)'},FALL={duration:230,easing:'cubic-bezier(.5,0,.9,.6)',fill:'both'};
-  document.addEventListener('click',e=>{const b=e.target.closest('button,a,[role=button]');if(!b)return;if(b.closest('nav'))trail=[];lifted=!!b.closest('.acts,dialog,.sheet,[data-fam=extra],.plus')},true);
+  let lifted=false,trail=[],viaMenu=false;const RISE={duration:340,easing:'cubic-bezier(.2,.85,.25,1)'},FALL={duration:230,easing:'cubic-bezier(.5,0,.9,.6)',fill:'both'};
+  document.addEventListener('click',e=>{const b=e.target.closest('button,a,[role=button]');if(!b)return;if(b.closest('nav'))trail=[];const inMenu=!!b.closest('dialog.menu')||!!(b.closest('.sheet.on')&&(document.querySelector('#sTitle')||{}).textContent==='Menu');if(!under)viaMenu=inMenu;lifted=!!b.closest('.acts,dialog,.sheet,[data-fam=extra],.plus')},true);
   /* A page opened from a button sits in a panel two thirds high. The page it came from stays behind it, dimmed; tapping that closes the panel. */
   let under=null;const root=document.documentElement,nav=()=>document.querySelector('nav#nav,nav.tabs,nav#tabs');
-  const leave=()=>{const p=window.Family&&Family.page&&Family.page();if(p)return p.back();const b=document.querySelector('#app:not([data-ghost] *)>.top.pg button');if(b)b.click()};
+  const leave=()=>{viaMenu=false;const p=window.Family&&Family.page&&Family.page();if(p)return p.back();const b=document.querySelector('#app:not([data-ghost] *)>.top.pg button');if(b)b.click()};
   function panel(on){
     if(on){if(under||!ghost)return;const g=document.createElement('div'),d=document.createElement('div');
       g.style.cssText=`position:fixed;z-index:0;top:0;left:${ghost.left}px;width:${ghost.w}px;height:100%;pointer-events:none`;ghost.c.style.cssText+=`;position:absolute;top:${ghost.top}px;left:0;right:0;margin:0`;g.append(ghost.c);if(ghost.fc)g.append(ghost.fc);flash(g);
@@ -67,7 +67,7 @@ window.Motion=(()=>{
     const v=view(),now=performance.now();if(!v)return;
     if(dir===1){dir=lifted&&!under?'up':1;trail.push(dir)}else if(dir===-1)dir=trail.pop()==='up'?'down':-1;else if(dir==='next'||dir==='prev')dir=dir==='next'?1:-1;
     if(document.body.classList.contains('full')&&dir==='up')dir=1;lifted=false;
-    const was=!!under;if(dir==='up'){if(under)dir=1;else panel(true)}if(dir==='down'&&!was)dir=-1;if(dir==='down')panel(false);else check();
+    const was=!!under;if(dir==='up'){if(under)dir=1;else panel(true)}if(dir==='down'&&!was)dir=-1;if(dir==='down'){panel(false);if(viaMenu&&was){viaMenu=false;setTimeout(()=>{if(!under&&window.Family&&Family.on.more)Family.on.more()},60)}}else check();
     if(off()||now-entered<60){ghost=null;return}entered=now;intent=null;before=null;
     running.forEach(a=>a.cancel());running=[];
     if(dir==='up'){ghost=null;[v,document.querySelector('#famslot')].forEach(x=>{const a=x&&x.offsetHeight&&play(x,[{transform:`translateY(${innerHeight*.67}px)`},{transform:'none'}],RISE);if(a)running.push(a)});return fill(v,false)}

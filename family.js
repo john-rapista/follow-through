@@ -1,4 +1,5 @@
 'use strict';
+window.FTV=31;
 /* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
 window.Family=(()=>{
   const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -108,3 +109,6 @@ window.Family=(()=>{
   document.readyState==='loading'?document.addEventListener('DOMContentLoaded',start):start();
   return F;
 })();
+
+/* When a newer version arrives just after opening, show it straight away instead of next time */
+try{if('serviceWorker'in navigator&&navigator.serviceWorker.controller){const t0=Date.now();let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||Date.now()-t0>20000||document.body.classList.contains('full')||document.querySelector('dialog[open],.sheet.on')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||''))return;done=true;location.reload()})}}catch(e){}
