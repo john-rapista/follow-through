@@ -1,5 +1,5 @@
 'use strict';
-window.FTV=38;
+window.FTV=39;
 /* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
 window.Family=(()=>{
   const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -13,8 +13,8 @@ window.Family=(()=>{
   bar.innerHTML=`<button data-fam="extra" aria-label="Discover">${svg('<circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z"/>')}</button><button class="ttl" data-fam="menu" aria-haspopup="true" aria-expanded="false"></button><button data-fam="more" aria-label="${app==='money'?'Menu':'Settings'}">${svg('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`;
   const left=bar.querySelector('[data-fam=extra]'),compass=left.innerHTML,ttl=bar.querySelector('.ttl'),chev=svg('<path d="M5 9l7 7 7-7"/>');
   const mark='<span class="mk" aria-hidden="true">'+svg(I[app])+'</span>';
-  /* Janus: the moon half looks back at the day behind, the green half looks ahead to new growth. An identity, so the two colours never change with light or dark. */
-  const janus='<span class="mk jn" aria-hidden="true"><svg viewBox="0 0 100 100"><path fill="#3a72ee" d="M46 6A33 33 0 0 0 46 72A52 52 0 0 1 46 6Z"/><path fill="#13936b" d="M54 28A33 33 0 0 1 54 94Z"/></svg></span>';
+  /* Janus, god of doorways: the white door panel is the day behind, the mint one the day ahead. An identity, so its tile and colours never change with light or dark. */
+  const janus='<span class="mk jn" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22.5" fill="#0b1f44"/><g transform="translate(14 14) scale(.72)"><path fill="#fff" d="M46 8V80H22V32A24 24 0 0 1 46 8Z"/><path fill="#62d3a7" d="M54 20H78V68A24 24 0 0 1 54 92Z"/></g></svg></span>';
   /* The name pulls down a curtain with the three apps as circles, like the day circles */
   const GK='followthrough.glance',day=()=>new Date().toDateString();
   const glances=()=>{try{return JSON.parse(LS(GK))||{}}catch(e){return{}}};
