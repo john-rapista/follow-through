@@ -1,5 +1,5 @@
 'use strict';
-window.FTV=40;
+window.FTV=41;
 /* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
 window.Family=(()=>{
   const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -9,12 +9,12 @@ window.Family=(()=>{
   const I={plan:'<path d="M13.500 2.800L4.500 13.800h6.700l-.9 7.400 9.200-11.200h-6.900z"/>',loaded:'<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>',money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M7 15h3"/>'};
   const svg=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
   const FI={book:'<path d="M12 7c-2-1.6-5-2-8-1.6v12c3-.4 6 0 8 1.6 2-1.6 5-2 8-1.6v-12c-3-.4-6 0-8 1.6zM12 7v12"/>',flag:'<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>',loop:I.plan,bar:I.loaded,food:'<path d="M7 3v7a2 2 0 004 0V3M9 12v9M16 3c-2 2-2 7 0 9v9"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',pen:'<path d="M4 20l1-5L16 4l4 4L9 19z"/>',cart:'<path d="M4 5h2l2 10h9l2-7H7M9.5 19h.01M16 19h.01"/>',down:'<path d="M12 4v13M6 11l6 6 6-6M5 20h14"/>',card:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18"/>'};
-  const bar=document.createElement('div');bar.id='fam';
-  bar.innerHTML=`<button data-fam="extra" aria-label="Discover">${svg('<circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z"/>')}</button><button class="ttl" data-fam="menu" aria-haspopup="true" aria-expanded="false"></button><button data-fam="more" aria-label="${app==='money'?'Menu':'Settings'}">${svg('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`;
-  const left=bar.querySelector('[data-fam=extra]'),compass=left.innerHTML,ttl=bar.querySelector('.ttl'),chev=svg('<path d="M5 9l7 7 7-7"/>');
-  const mark='<span class="mk" aria-hidden="true">'+svg(I[app])+'</span>';
   /* Janus, god of doorways: the white door panel is the day behind, the mint one the day ahead. An identity, so its tile and colours never change with light or dark. */
   const janus='<span class="mk jn" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22.5" fill="#0b1f44"/><g transform="translate(14 14) scale(.72)"><path fill="#fff" d="M46 8V80H22V32A24 24 0 0 1 46 8Z"/><path fill="#62d3a7" d="M54 20H78V68A24 24 0 0 1 54 92Z"/></g></svg></span>';
+  const bar=document.createElement('div');bar.id='fam';
+  bar.innerHTML=`<button data-fam="extra" aria-label="Discover">${janus}</button><button class="ttl" data-fam="menu" aria-haspopup="true" aria-expanded="false"></button><button data-fam="more" aria-label="${app==='money'?'Menu':'Settings'}">${svg('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`;
+  const left=bar.querySelector('[data-fam=extra]'),home=left.innerHTML,ttl=bar.querySelector('.ttl'),chev=svg('<path d="M5 9l7 7 7-7"/>');
+  const mark='<span class="mk" aria-hidden="true">'+svg(I[app])+'</span>';
   /* The name pulls down a curtain with the three apps as circles, like the day circles */
   const GK='followthrough.glance',day=()=>new Date().toDateString();
   const glances=()=>{try{return JSON.parse(LS(GK))||{}}catch(e){return{}}};
@@ -25,7 +25,7 @@ window.Family=(()=>{
   drop.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();a.classList.add('go');const h=a.getAttribute('href');return setTimeout(()=>F.visit(h),110)}if(e.target===drop)show(false)});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drop.hidden)show(false)});addEventListener('pageshow',()=>{drop.hidden=true;ttl.setAttribute('aria-expanded','false')});
   /* second-level pages: the bar turns into a back button and the page's name */
-  let sub=null;const syncBar=()=>{const p=F.page?F.page():null,n=p?p.title:'';if(n===sub)return;sub=n;document.documentElement.classList.toggle('sub',!!p);left.dataset.fam=p?'back':'extra';left.setAttribute('aria-label',p?'Back':'Discover');left.innerHTML=p?svg('<path d="M15 5l-7 7 7 7"/>'):compass;ttl.innerHTML=p?esc(n):mark+NAMES[app]+chev;ttl.disabled=!!p;p?ttl.removeAttribute('aria-label'):ttl.setAttribute('aria-label',NAMES[app]+'. Switch app')};
+  let sub=null;const syncBar=()=>{const p=F.page?F.page():null,n=p?p.title:'';if(n===sub)return;sub=n;document.documentElement.classList.toggle('sub',!!p);left.dataset.fam=p?'back':'extra';left.setAttribute('aria-label',p?'Back':'Discover');left.innerHTML=p?svg('<path d="M15 5l-7 7 7 7"/>'):home;ttl.innerHTML=p?esc(n):mark+NAMES[app]+chev;ttl.disabled=!!p;p?ttl.removeAttribute('aria-label'):ttl.setAttribute('aria-label',NAMES[app]+'. Switch app')};
   const F={bar,on:{},
     glance(t){try{const g=glances();g[app]=[t,day()];localStorage.setItem(GK,JSON.stringify(g))}catch(e){}},
     /* a heading with one number beside it, used instead of a row of figures */
