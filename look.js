@@ -8,3 +8,7 @@ addEventListener('DOMContentLoaded',()=>{let was;const dim=()=>{const d=!!docume
  const v=document.documentElement.dataset.look;document.querySelectorAll('meta[name=theme-color]').forEach((m,i)=>{const k=(v||(i?'dark':'light'))==='dark';m.content=d?(k?'#06080a':'#777777'):(k?'#0d1116':'#ffffff')})};window.dimTop=()=>{was=undefined;dim()};
  new MutationObserver(dim).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['open','class']});dim()});
 addEventListener('storage',e=>{if(e.key==='followthrough.look')setLook(e.newValue||'')});
+/* Text size, only in the iPhone app: the page is laid out a little wider and drawn a little smaller, so everything stays in line. */
+if(window.webkit?.messageHandlers?.janusRemind){
+  window.setSize=z=>{const w=Math.min(screen.width,screen.height),m=document.querySelector('meta[name=viewport]');if(m)m.content=`width=${Math.round(w/z)},initial-scale=${z},minimum-scale=${z},maximum-scale=${z},user-scalable=no,viewport-fit=cover`};
+  let z=.94;try{z=+localStorage.getItem('followthrough.size')||.94}catch(e){}setSize(z)}

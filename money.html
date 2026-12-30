@@ -157,7 +157,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:non
 <div class="toast" id="toast" role="status"><span id="toastTxt"></span><button id="toastUndo">Undo</button></div>
 
 <link rel="stylesheet" href="family.css">
-<script src="discover.js"></script><script src="family.js"></script><script src="sync.js"></script><script src="remind.js"></script>
+<script src="discover.js"></script><script src="family.js"></script><script src="sync.js"></script><script src="remind.js"></script><script src="draft.js"></script>
 <script>document.getElementById("famslot").prepend(Family.bar)</script>
 <script>
 {
@@ -843,6 +843,9 @@ function openLog(o={}){editId=o.edit||null;const l=editId&&S.log.find(x=>x.id===
  $('lTitle').textContent=l?'Edit entry':'Log';$('fDelete').hidden=!l;$('logSheet').classList.add('on');history.pushState({l:1,s:stack.length},'');setTimeout(()=>{if(!l&&!o.amt)$(o.past?'fCnt':'fAmt').focus()},300)}
 function closeLog(fromPop){$('logSheet').classList.remove('on');editId=null;document.activeElement&&document.activeElement.blur();if(!fromPop&&history.state&&history.state.l)history.back()}
 $('addBtn').onclick=()=>Family.fan([['cart','Spend','spend'],['down','Income','income'],['card','Loan','debt'],['flag','Save','save']].map(([i,n,k])=>[i,n,()=>openLog({kind:k})]));
+/* unfinished entries: how to find the same form again */
+Draft.on(b=>{if(b.id==='logSheet')return['log',{kind,edit:editId}];const f=[...b.querySelectorAll('form')].find(x=>x.querySelector('[type=submit]'));if(!f)return null;const id=f.dataset.id;return f.id==='loanForm'?['loan',id]:f.id==='goalForm'?['goal',id]:f.dataset.form?[f.dataset.form,id]:f.id==='planForm'?['plan']:null},
+ ([k,x])=>{if(k==='log')return openLog(x.edit?{edit:x.edit}:{kind:x.kind});const F={loan:loanSheet,goal:goalSheet,accounts:accSheet,rules:ruleSheet,cats:catEdit,plan:planSetup}[k];openSheet(()=>F(x))});
 $('lCancel').onclick=()=>closeLog();$('lSaveTop').onclick=()=>$('logForm').requestSubmit();
 $('kindSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setKind(b.dataset.k)});
 $('fRef').addEventListener('change',()=>{fillRef();if(!editId)defCur();else{laOwn=false;laSync()}});

@@ -1,5 +1,5 @@
 'use strict';
-window.FTV=47;
+window.FTV=48;
 const SIZE=[[.88,'Small'],[.94,'Medium'],[1,'Large']];
 /* Inside the real iPhone app, the floating bars are made of Apple's own glass. Everywhere else they keep the drawn version. */
 if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.janus&&window.CSS&&CSS.supports('-apple-visual-effect','-apple-system-glass-material'))document.documentElement.classList.add('glass');
@@ -43,7 +43,7 @@ window.Family=(()=>{
     /* a heading with one number beside it, used instead of a row of figures */
     line:(name,n)=>`<div class="sect"><h2>${esc(name)}</h2><span>${esc(n)}</span></div>`,
     /* the dark mode switch in every menu */
-    look(){const v=LS('followthrough.look')||'';return`<div class="mrow lk"><span class="mt"><b>Dark mode</b></span><span class="sg" role="group" aria-label="Dark mode">${[['','Auto'],['light','Off'],['dark','On']].map(([k,n])=>`<button type="button" data-look="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</span></div>${document.documentElement.classList.contains('glass')?`<div class="mrow lk"><span class="mt"><b>Text size</b></span><span class="sg" role="group" aria-label="Text size">${SIZE.map(([k,n])=>`<button type="button" data-size="${k}" aria-pressed="${(LS('followthrough.size')||.94)==k}">${n}</button>`).join('')}</span></div>`:''}`},
+    look(){const v=LS('followthrough.look')||'';return`<div class="mrow lk"><span class="mt"><b>Dark mode</b></span><span class="sg" role="group" aria-label="Dark mode">${[['','Auto'],['light','Off'],['dark','On']].map(([k,n])=>`<button type="button" data-look="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</span></div>${window.setSize?`<div class="mrow lk"><span class="mt"><b>Text size</b></span><span class="sg" role="group" aria-label="Text size">${SIZE.map(([k,n])=>`<button type="button" data-size="${k}" aria-pressed="${(LS('followthrough.size')||.94)==k}">${n}</button>`).join('')}</span></div>`:''}`},
     /* one row of a menu, the same in every app */
     head:n=>`<h3 class="mh">${n}</h3>`,
     row:(name,desc,attrs)=>`<button type="button" class="mrow" ${attrs}><span class="mt"><b>${esc(name)}</b><small>${esc(desc)}</small></span></button>`,
@@ -55,8 +55,11 @@ window.Family=(()=>{
       document.body.append(E);addEventListener('popstate',bye);document.addEventListener('keydown',esc_,true)},
     /* one circle a day: [label, number, state, extra attributes] */
     week:d=>`<div class="circ">${d.map(([l,n,s,x])=>`<button class="${s}" ${x||''}><i>${esc(n)}</i>${esc(l)}</button>`).join('')}</div>`};
+  /* taps you can feel, only in the iPhone app: firmer for a tick, lighter for tabs and switches */
+  const TAP=window.webkit?.messageHandlers?.janusRemind&&webkit.messageHandlers.janus;
+  if(TAP)document.addEventListener('click',e=>{const b=e.target.closest('button,a,[role=switch]');if(!b||b.disabled)return;const k=b.matches('[data-a=tick],[data-a=small],[data-a=done],[data-a=been],[data-a=ms]')?'done':b.matches('nav button,.ttl,#drop a,.sw,.sg button,.seg button,#fam button,input[type=checkbox]')?'pick':'';if(k)TAP.postMessage({tap:k})},true);
   /* the iPhone app scales the whole page, so nothing falls out of line */
-  document.addEventListener('click',e=>{const b=e.target.closest('button[data-size]');if(!b)return;e.stopPropagation();try{localStorage.setItem('followthrough.size',b.dataset.size)}catch(x){}webkit.messageHandlers.janus.postMessage({size:+b.dataset.size});document.querySelectorAll('button[data-size]').forEach(x=>x.setAttribute('aria-pressed',x===b))},true);
+  document.addEventListener('click',e=>{const b=e.target.closest('button[data-size]');if(!b)return;e.stopPropagation();try{localStorage.setItem('followthrough.size',b.dataset.size)}catch(x){}if(window.setSize)setSize(+b.dataset.size);document.querySelectorAll('button[data-size]').forEach(x=>x.setAttribute('aria-pressed',x===b))},true);
   document.addEventListener('click',e=>{const b=e.target.closest('button[data-look]');if(!b)return;e.stopPropagation();setLook(b.dataset.look);document.querySelectorAll('button[data-look]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.look===b.dataset.look))},true);
   document.addEventListener('click',e=>{const b=e.target.closest('[data-fam]');if(!b)return;
     if(b.dataset.fam==='back'){const p=F.page&&F.page();if(p)p.back();return}

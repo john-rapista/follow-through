@@ -232,6 +232,7 @@ Family.on.more=()=>{trail=[];cur=['settings',{}];A.settings()};
 
 pullLinks();render();
 Sync.attach('plan',{get:()=>kv,set(m){kv=merge(kv,m);persist()},reread(){kv=merge(kv,load(KEY)||{})}});
+Draft.on(()=>cur,([n,d])=>{trail=[];cur=[n,d];A[n]({dataset:d})});
 if((window.__hash||location.hash)==='#sync'){try{history.replaceState(null,'','./')}catch(e){}trail=[];cur=['syncform',{}];A.syncform()}
 if((window.__hash||location.hash)==='#checkin'){try{history.replaceState(null,'','./')}catch(e){}if(today()>=startDate()&&habits().length){trail=[];const v=monday(today()>endDate()?endDate():today());cur=['checkin',{v}];A.checkin({dataset:{v}})}}
 if((window.__hash||location.hash)==='#ideas'){try{history.replaceState(null,'','./')}catch(e){}if(habits().length){prev='today';tab='ideas';render()}}
