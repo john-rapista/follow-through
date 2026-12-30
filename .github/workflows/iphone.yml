@@ -1,0 +1,38 @@
+name: iPhone app
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/iphone.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: {group: iphone, cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults: {run: {working-directory: ios, shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: python3 make.py && xcodegen generate
+      - name: Build for the phone
+        run: |
+          set -o pipefail
+          xcodebuild -project Janus.xcodeproj -scheme Janus -configuration Release -destination 'generic/platform=iOS' -derivedDataPath out CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -9 | while read -r l; do echo "::error::$l"; done; tail -40 build.log; exit 1; }
+          mkdir -p Payload && cp -R out/Build/Products/Release-iphoneos/Janus.app Payload/ && zip -qry Janus.ipa Payload
+          ls Payload/Janus.app/PlugIns && ls -la Janus.ipa
+      - name: Try it in a simulator
+        continue-on-error: true
+        run: |
+          xcodebuild -project Janus.xcodeproj -scheme Janus -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error:" sim.log | sort -u | head -5; exit 1; }
+          ID=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" sim/Build/Products/Release-iphonesimulator/Janus.app
+          xcrun simctl launch "$ID" nz.janus.app -panel; sleep 6; xcrun simctl io "$ID" screenshot shot-panel.png
+          xcrun simctl terminate "$ID" nz.janus.app; xcrun simctl launch "$ID" nz.janus.app; sleep 25; xcrun simctl io "$ID" screenshot shot-app.png
+          xcrun simctl terminate "$ID" nz.janus.app; xcrun simctl launch "$ID" nz.janus.app -demo; sleep 8; xcrun simctl launch "$ID" com.apple.Preferences; sleep 5; xcrun simctl io "$ID" screenshot shot-island.png
+      - name: Put the file where it can be downloaded
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release view iphone >/dev/null 2>&1 || gh release create iphone --title "Janus for iPhone" --notes "The iPhone app file, for installing with Sideloadly." --latest=false
+          gh release upload iphone Janus.ipa $(ls shot-*.png 2>/dev/null) --clobber
