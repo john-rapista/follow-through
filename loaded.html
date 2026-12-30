@@ -200,8 +200,8 @@ setInterval(tick,400);
    play it later, with the ringer off or the screen locked. 'loud' plays like music, so it pauses other music. 'mix' plays over music but obeys the silent switch. */
 const snd=()=>P().snd||(P().sound===false?'off':'loud');
 const bell={el:null,url:'',until:0,why:'',ctx:null,
- /* The sound, made from scratch: an alarm clock. Four quick beeps, a short gap, four times over. */
- shape(R){const o=new Float32Array(Math.ceil(3.9*R)),n=.075*R;for(let c=0;c<4;c++)for(let b=0;b<4;b++){const a=Math.round((c+b*.13)*R);for(let i=0;i<n;i++){const w=2*Math.PI*2000*i/R;o[a+i]=Math.min(1,i/(.002*R),(n-i)/(.004*R))*(Math.sin(w)+Math.sin(3*w)/3+Math.sin(5*w)/5)}}return o},
+ /* The sound, made from scratch: an alarm clock. Two beeps, a short gap, six times over. */
+ shape(R){const o=new Float32Array(Math.ceil(3.6*R)),n=.1*R;for(let c=0;c<6;c++)for(let b=0;b<2;b++){const a=Math.round((c*.62+b*.14)*R);for(let i=0;i<n;i++){const w=2*Math.PI*2000*i/R;o[a+i]=Math.min(1,i/(.002*R),(n-i)/(.004*R))*(Math.sin(w)+Math.sin(3*w)/3+Math.sin(5*w)/5)}}return o},
  /* 16-bit sound at an ordinary rate, which every browser can play */
  wav(sec){const R=22050,x=this.shape(R),st=Math.floor(sec*R),n=st+x.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),t=(o,x)=>{for(let i=0;i<x.length;i++)v.setUint8(o+i,x.charCodeAt(i))};t(0,'RIFF');v.setUint32(4,36+n*2,true);t(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,R,true);v.setUint32(28,R*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);t(36,'data');v.setUint32(40,n*2,true);
   for(let i=0;i<x.length;i++)v.setInt16(44+2*(st+i),Math.round(x[i]*32000),true);return b},

@@ -1,5 +1,5 @@
 'use strict';
-window.FTV=32;
+window.FTV=33;
 /* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
 window.Family=(()=>{
   const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};

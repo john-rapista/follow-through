@@ -37,7 +37,7 @@ loaded:[
 ["Chickpea curry","Two tins, curry paste and rice.","tick"],
 ["Lentil soup","Cheap, warm and freezes well.","tick"],
 ["Sinigang","Sour and comforting. A packet mix is fine.","tick"],
-["Arroz caldo","For a cold night or a rough day.","tick"],
+["Arroz caldo","Warm, gingery and easy.","tick"],
 ["Mince and vegetable pasta sauce","Make a big pot and freeze half.","tick"],
 ["Cook two dinners on Sunday","Monday and Tuesday are sorted.","tick"]]],
 ["Know how","In order: what helps most when you are starting. Tick the ones you have read.",[
@@ -54,6 +54,17 @@ loaded:[
 ["Missed a week","Start again a little lighter than where you stopped. You will be back there quickly.","tick"],
 ["A lighter week","If everything feels heavy for two weeks running, take one easy week.","tick"]]]],
 money:[
+["Fun","In order: free first. Good days that cost very little.",[
+["Swim at Mission Bay","Pack a snack and stay for the sunset.","tick"],
+["Picnic on Maungawhau","Everyone brings one thing.","tick"],
+["Library haul","Borrow a novel, a film and something you would never buy.","tick"],
+["Game night at home","Cards count. The loser does the dishes.","tick"],
+["Cook-off with friends","Same ingredients, two teams, one judge.","tick"],
+["Film night on the wall","A bed sheet, a borrowed projector and popcorn.","tick"],
+["The $10 op shop challenge","Find the best outfit for ten dollars.","tick"],
+["Night market dinner","Take $20 in cash and share everything.","tick"],
+["Karaoke","Go with a group and split the room.","tick"],
+["A ferry ride","Devonport and back, just for the view.","tick"]]],
 ["Save","In order: the biggest difference for the least effort first.",[
 ["Move savings on payday","Set it to go out the same day, so you never see it as spending money.","tick"],
 ["Cancel one subscription","Look through last month and pick the one you would not miss.","tick"],

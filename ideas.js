@@ -12,7 +12,7 @@ books:[
 ['Beach Read','Emily Henry','Romance','Two writers, one bet. Light but smart.'],
 ['Klara and the Sun','Kazuo Ishiguro','Literary fiction','A robot trying to understand people.'],
 ['Animal Farm','George Orwell','Social commentary','A classic you can finish in a weekend.'],
-['The House in the Cerulean Sea','TJ Klune','Fantasy','Warm and kind. Good for a rough month.'],
+['The House in the Cerulean Sea','TJ Klune','Fantasy','Warm, funny and a little magical.'],
 ['Better the Blood','Michael Bennett','Thriller or mystery','A detective story set in Auckland.'],
 ['Tomorrow, and Tomorrow, and Tomorrow','Gabrielle Zevin','Contemporary fiction','Friendship and work over thirty years.'],
 ['The Flatshare','Beth O’Leary','Romance','Two flatmates who have never met.'],
@@ -41,9 +41,18 @@ books:[
 ['Interior Chinatown','Charles Yu','Social commentary','Written like a TV script. Sharp and playful.'],
 ['A Wizard of Earthsea','Ursula K. Le Guin','Fantasy','Short, wise and beautifully written.'],
 ['Things Fall Apart','Chinua Achebe','Literary fiction','Short, plain sentences with a lot underneath.'],
-['Auē','Becky Manawatu','Contemporary fiction','Set in New Zealand. Gripping, but heavy: family violence.']],
-/* The order to read them in: short and easy first, long or heavy ones later. */
-order:['The Thursday Murder Club','Before the Coffee Gets Cold','Small Things Like These','The Dry','Convenience Store Woman','The Maid','Beach Read','Animal Farm','Greta & Valdin','The Silent Patient','Howl’s Moving Castle','Yellowface','The Travelling Cat Chronicles','Better the Blood','The House in the Cerulean Sea','The Flatshare','Lessons in Chemistry','Piranesi','The Hating Game','Klara and the Sun','Legends & Lattes','Such a Fun Age','Smaller and Smaller Circles','The Guernsey Literary and Potato Peel Pie Society','Magpie Murders','Normal People','The Great Gatsby','Red, White & Royal Blue','The Hobbit','Tomorrow, and Tomorrow, and Tomorrow','Interior Chinatown','The Remains of the Day','A Wizard of Earthsea','Birnam Wood','Things Fall Apart','The Night Circus','The Seven Deaths of Evelyn Hardcastle','Pride and Prejudice','Auē','Pachinko'],
+['Auē','Becky Manawatu','Contemporary fiction','Set in New Zealand. Gripping, but heavy: family violence.'],
+['Arsenic and Adobo','Mia P. Manansala','Thriller or mystery','A food critic drops dead in a Filipino family restaurant.'],
+['Dial A for Aunties','Jesse Q. Sutanto','Romance','A wedding, a body and four meddling aunties.'],
+['Everyone in My Family Has Killed Someone','Benjamin Stevenson','Thriller or mystery','A murder at a family reunion in the snow. Very funny.'],
+['Crazy Rich Asians','Kevin Kwan','Contemporary fiction','Money, family and gossip in Singapore.'],
+['Finlay Donovan Is Killing It','Elle Cosimano','Thriller or mystery','A broke writer gets mistaken for a hit woman.'],
+['The Princess Bride','William Goldman','Fantasy','Sword fights, jokes and true love.'],
+['The Man Who Died Twice','Richard Osman','Thriller or mystery','The Thursday Murder Club is back.'],
+['Guards! Guards!','Terry Pratchett','Fantasy','A hopeless city watch against a dragon.'],
+['And Then There Were None','Agatha Christie','Thriller or mystery','Ten strangers on an island. One by one.']],
+/* The order to read them in: the most fun first, slower ones later. A book that is not listed here is not shown. */
+order:['The Thursday Murder Club','Arsenic and Adobo','Dial A for Aunties','Everyone in My Family Has Killed Someone','Convenience Store Woman','Crazy Rich Asians','The Maid','Howl’s Moving Castle','Beach Read','Yellowface','Finlay Donovan Is Killing It','The Dry','The Princess Bride','Red, White & Royal Blue','The Silent Patient','Greta & Valdin','The Hating Game','The Man Who Died Twice','The House in the Cerulean Sea','Magpie Murders','The Flatshare','Guards! Guards!','Lessons in Chemistry','Before the Coffee Gets Cold','Such a Fun Age','Legends & Lattes','And Then There Were None','Piranesi','Better the Blood','The Hobbit','Interior Chinatown','The Guernsey Literary and Potato Peel Pie Society','The Great Gatsby','Smaller and Smaller Circles','The Seven Deaths of Evelyn Hardcastle','The Night Circus','Tomorrow, and Tomorrow, and Tomorrow','A Wizard of Earthsea','Pride and Prejudice','Birnam Wood'],
 places:[
 ['waterfront','Mission Bay to St Heliers','Free','Flat walk along the water. Bus there, coffee at the end.'],
 ['wintergardens','Domain and the Wintergardens','Free','Two old glasshouses full of plants. Warm on a cold day.'],
@@ -78,13 +87,13 @@ english:[
 ['Everyday te reo','Learn three words you hear in New Zealand English, like mahi, kai and whānau.'],
 ['Shorten an email','Take one you sent and rewrite it in half the words.'],
 ['Two-minute recording','Describe your day. Listen once and fix one thing.'],
-['Ask one more question','In your next chat, ask a follow-up before you talk about yourself.'],
+['Sing one karaoke song','In English, badly if you like. Nobody is marking you.'],
 ['Explain your job simply','One minute, out loud, for someone who has never met an accountant.'],
-['Say no politely','Practise three ways, such as “I can’t this week, but I could on Monday.”'],
+['Watch a Kiwi comedy','Try Wellington Paranormal or Hunt for the Wilderpeople, with subtitles on.'],
 ['Small talk with a stranger','The weather, the weekend, the coffee. Two sentences is plenty.'],
 ['Copy an accent you like','Take one sentence from a show and match the rhythm, not just the words.'],
 ['Tell a story in one minute','Where you were, what went wrong, how it ended.'],
 ['Speak up once in a meeting','Decide what you will say before it starts.']],
-/* The order to try them in: on your own first, with other people later. */
-engOrder:[0,1,6,4,3,5,2,8,12,11,7,10,9,13]
+/* The order to try them in: the most fun first. */
+engOrder:[9,7,11,12,3,4,1,10,0,2,6,8,5,13]
 };

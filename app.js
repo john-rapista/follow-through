@@ -98,16 +98,16 @@ ${all('pillar/').sort((a,b)=>a.order-b.order).map(p=>`<h2>${esc(p.name)}</h2><p 
 }
 const norm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
 const rankOf=i=>IDEAS.order.indexOf(IDEAS.books[i][0])+1;
-const unread=()=>{const r=new Set(all('book/').map(b=>norm(b.title)));return IDEAS.books.map((b,i)=>[b,i]).filter(([b,i])=>!r.has(norm(b[0]))&&!get('meta/skip-'+i)).sort((a,b)=>rankOf(a[1])-rankOf(b[1]))};
+const unread=()=>{const r=new Set(all('book/').map(b=>norm(b.title)));return IDEAS.books.map((b,i)=>[b,i]).filter(([b,i])=>!r.has(norm(b[0]))&&rankOf(i)&&!get('meta/skip-'+i)).sort((a,b)=>rankOf(a[1])-rankOf(b[1]))};
 const bookRow=([b,i])=>`<div class="ms"><button class="box" data-a="readidea" data-i="${i}" aria-label="I finished ${esc(b[0])}"><u>${rankOf(i)}</u>${TICK}</button><div class="with"><div><b>${esc(b[0])}</b><br><span class="soft small">${esc(b[1])}. ${esc(b[3])}</span></div><button class="link" data-a="skipidea" data-i="${i}" aria-label="Skip ${esc(b[0])}">Skip</button></div></div>`;
 let iTab='books';
 function vIdeas(){
   const tabs='<div class="pills top">'+[['books','Books'],['places','Places'],['english','English']].map(([k,n])=>`<button data-a="itab" data-v="${k}" aria-pressed="${iTab===k}">${n}</button>`).join('')+'</div>';
   const been=i=>get('meta/been-'+i),pl=IDEAS.places.filter(p=>been(p[0])||!p[4]||today()<=p[4]),row=p=>`<div class="ms ${been(p[0])?'done':''}"><button class="box" data-a="been" data-i="${p[0]}" aria-pressed="${!!been(p[0])}" aria-label="Been to ${esc(p[1])}"><u>${pl.indexOf(p)+1}</u>${TICK}</button><div><b class="t">${esc(p[1])}</b> <span class="soft small">${esc(p[2])}</span><br><span class="soft small">${esc(p[3])}</span></div></div>`;
   const u=unread();
-  return head('Discover')+tabs+(iTab==='books'?`<p class="soft small">In order: short and easy first, long or heavy ones later.</p><h2>Next two</h2>${u.slice(0,2).map(bookRow).join('')||'<p class="soft">You have been through the whole list.</p>'}${u.length>2?`<h2>After that</h2>${u.slice(2).map(bookRow).join('')}`:''}`
+  return head('Discover')+tabs+(iTab==='books'?`<p class="soft small">In order: the most fun first, slower ones later. All novels.</p><h2>Next two</h2>${u.slice(0,2).map(bookRow).join('')||'<p class="soft">You have been through the whole list.</p>'}${u.length>2?`<h2>After that</h2>${u.slice(2).map(bookRow).join('')}`:''}`
   :iTab==='places'?`<p class="soft small">In order: close and free first, bigger trips later. No car needed. Prices checked December 2026.</p>${[...pl.filter(p=>!been(p[0])),...pl.filter(p=>been(p[0]))].map(row).join('')}`
-  :`<p class="soft small">Ten minutes each. In order: on your own first, with other people later.</p>${IDEAS.engOrder.map((i,n)=>[i,n]).sort((a,b)=>!!get('meta/eng-'+a[0])-!!get('meta/eng-'+b[0])).map(([i,n])=>{const e=IDEAS.english[i],d=!!get('meta/eng-'+i);return `<div class="ms ${d?'done':''}"><button class="box" data-a="eng" data-i="${i}" aria-pressed="${d}" aria-label="Done ${esc(e[0])}"><u>${n+1}</u>${TICK}</button><div><b class="t">${esc(e[0])}</b><br><span class="soft small">${esc(e[1])}</span></div></div>`}).join('')}`);
+  :`<p class="soft small">Ten minutes each. In order: the most fun first.</p>${IDEAS.engOrder.map((i,n)=>[i,n]).sort((a,b)=>!!get('meta/eng-'+a[0])-!!get('meta/eng-'+b[0])).map(([i,n])=>{const e=IDEAS.english[i],d=!!get('meta/eng-'+i);return `<div class="ms ${d?'done':''}"><button class="box" data-a="eng" data-i="${i}" aria-pressed="${d}" aria-label="Done ${esc(e[0])}"><u>${n+1}</u>${TICK}</button><div><b class="t">${esc(e[0])}</b><br><span class="soft small">${esc(e[1])}</span></div></div>`}).join('')}`);
 }
 function vBooks(){
   const t=today(),st=startDate(),en=endDate(),bk=all('book/').sort((a,b)=>a.on<b.on?1:-1),goal=get('meta/books')||0;
