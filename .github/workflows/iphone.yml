@@ -13,8 +13,8 @@ jobs:
     defaults: {run: {working-directory: ios, shell: bash}}
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen
-      - run: python3 make.py && xcodegen generate
+      - run: curl -fsSL -o /tmp/x.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -q /tmp/x.zip -d /tmp
+      - run: python3 make.py && /tmp/xcodegen/bin/xcodegen generate
       - name: Build for the phone
         run: |
           set -o pipefail
