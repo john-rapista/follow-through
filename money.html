@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Money"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<script src="look.js"></script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <style>
 /* VOICE: a calm iPhone money manager: numbers first, plain words
    IDEA: Wallet-style cards you tap into for the full story
@@ -156,7 +156,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:non
 <div class="toast" id="toast" role="status"><span id="toastTxt"></span><button id="toastUndo">Undo</button></div>
 
 <link rel="stylesheet" href="family.css">
-<script src="discover.js"></script><script src="family.js"></script><script src="sync.js"></script>
+<script src="discover.js"></script><script src="family.js"></script><script src="sync.js"></script><script src="remind.js"></script>
 <script>document.getElementById("famslot").prepend(Family.bar)</script>
 <script>
 {
@@ -214,7 +214,11 @@ const CAP=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.
 const PL=(window.Capacitor&&window.Capacitor.Plugins)||{};
 const KEY='mlt-state';
 function setStatus(t){$('status').textContent=t}
-function persist(){Sync.touch();const body=JSON.stringify(S);saving=saving.then(async()=>{try{if(CAP&&PL.Preferences)await PL.Preferences.set({key:KEY,value:body});else localStorage.setItem(KEY,body);setStatus('Saved on this phone')}catch(e){setStatus('Could not save')}});scheduleReminders();if(noRate().length&&Date.now()-rateTry>30000)setTimeout(updateRate,50)}
+/* only the days something is due, never what or how much */
+function dueDays(){const A=new Set,t=today(),end=addD(t,120);
+ S.debts.forEach(d=>{if(bal(d)<=0||!(+d.pay>0))return;const n=nextDue(d);let x=n.paid?nextAfter(d,n.date):n.date;for(let i=0;x<=end&&i<60;i++){A.add(ymd(x));x=nextAfter(d,x)}});
+ S.rules.forEach(r=>{if(r.auto||r.kind==='income'||!r.next)return;let x=r.next;for(let i=0;x<=ymd(end)&&i<400;i++){if(x>=ymd(t))A.add(x);x=adv(r,x)}});return[...A].sort()}
+function persist(){Sync.touch();try{Remind.due(dueDays())}catch(e){}const body=JSON.stringify(S);saving=saving.then(async()=>{try{if(CAP&&PL.Preferences)await PL.Preferences.set({key:KEY,value:body});else localStorage.setItem(KEY,body);setStatus('Saved on this phone')}catch(e){setStatus('Could not save')}});scheduleReminders();if(noRate().length&&Date.now()-rateTry>30000)setTimeout(updateRate,50)}
 function migrate(o){
  const wasV=+o.v||0;o=Object.assign(structuredClone(BLANK),o);o.v=wasV;['log','debts','cats','goals','accounts','rules'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[]});if(!Array.isArray(o.widgets))o.widgets=structuredClone(DEFW);if(!PW[o.period])o.period='Fortnightly';o.cats.forEach(c=>{if(c.icon===undefined)c.icon=guess(c.name)});
  if(!o.goals.length&&(o.visaGoal||o.visaDate||o.log.some(l=>l.kind==='save')))o.goals=[{id:'visa',name:'Savings',target:+o.visaGoal||0,date:o.visaDate||'',start:+o.visaSaved||0}];
@@ -227,7 +231,7 @@ function load(obj){let o={};try{o=JSON.parse(JSON.stringify(obj||{}))}catch(e){}
 (async()=>{await null;let raw=null;
  try{raw=CAP&&PL.Preferences?(await PL.Preferences.get({key:KEY})).value:localStorage.getItem(KEY)}catch(e){}
  let obj=null;try{obj=raw?JSON.parse(raw):null}catch(e){}
- const fresh=!obj;load(obj||BLANK);setStatus(fresh?'':'Saved on this phone');try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){};updateRate();scheduleReminders();autoRun();
+ const fresh=!obj;load(obj||BLANK);setStatus(fresh?'':'Saved on this phone');try{Remind.due(dueDays())}catch(e){}try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){};updateRate();scheduleReminders();autoRun();
  Sync.say=m=>toast(m);Sync.attach('money',{get:()=>S,busy:()=>!!(pinMode||stack.length||$('logSheet').classList.contains('on')||/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||'')),set(o){S=migrate(o);hist=[];undoState();persist();render()},reread(){try{load(JSON.parse(localStorage.getItem(KEY))||BLANK)}catch(e){}hist=[];undoState()}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){const a=document.activeElement;if(!a||!/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))render();updateRate();autoRun()}});
 })();
@@ -458,8 +462,8 @@ function widgetSheet(){const on=S.widgets.filter(w=>WID[w.t]&&w.t!=='quick'),off
 
 /* ---------- menu, reports, accounts, repeating ---------- */
 let rOff=0;
-function menuSheet(){const it=(s,i,n,d,go)=>`<div class="row tap" ${go?'data-go':'data-sheet'}="${s}" role="button" tabindex="0"><div class="who">${icoBox(i)}<div><b>${n}</b><div class="mute">${d}</div></div></div><span class="chev"></span></div>`;
- return ['Menu',`<div class="card">${it('reports','📊','Reports','Where your money goes')}${it('more','🧾','All entries','Search, edit and export',1)}${it('bank','🔗','Bank connection',BNK.ok?'Get new transactions':'Link your bank through Akahu')}${it('import','📥','Import from bank','Load a CSV file')}${it('accounts','🏦','Accounts',S.accounts.length?S.accounts.length+' set up':'Bank, cash and cards')}${it('rules','🔁','Repeating entries',S.rules.length?S.rules.length+' set up':'Rent, pay, subscriptions')}<div class="row tap" data-syncnow role="button" tabindex="0"><div class="who">${icoBox('☁️')}<div><b>Private sync</b><div class="mute" data-syncstate>${esc(Sync.state)}</div></div></div><span class="chev"></span></div></div><div class="card mgap">${it('budget','🗂️','Budget setup','Pay, period and categories')}${it('widgets','🧩','Home widgets','Add, remove and arrange')}${it('settings','⚙️','Settings and backup','Appearance, currencies, PIN, backup')}</div><p class="ver">Version ${window.FTV}</p>`]}
+function menuSheet(){const r=Family.row,h=Family.head,it=(k,n,d,go)=>r(n,d,(go?'data-go':'data-sheet')+'="'+k+'"');
+ return ['Menu',`${h('Your money')}<div class="mg">${it('reports','Reports','Where your money goes')}${it('more','All entries','Search, edit and export',1)}${it('accounts','Accounts',S.accounts.length?S.accounts.length+' set up':'Bank, cash and cards')}${it('rules','Repeating entries',S.rules.length?S.rules.length+' set up':'Rent, pay, subscriptions')}${it('budget','Budget setup','Pay, period and categories')}</div>${h('Your bank')}<div class="mg">${it('bank','Bank connection',BNK.ok?'Get new transactions':'Link your bank through Akahu')}${it('import','Import from bank','Load a CSV file')}</div>${h('App')}<div class="mg">${r('Reminders',Remind.state(),'data-remind')}${it('widgets','Home widgets','Add, remove and arrange')}${it('settings','Settings and backup','Currencies, PIN and backup')}${Family.look()}</div>${h('Your data')}<div class="mg">${r('Private sync',Sync.state,'data-syncnow').replace('<small','<small data-syncstate')}</div><p class="ver">Version ${window.FTV}</p>`]}
 function reportSheet(){const t=totals(rOff),P=spendParts(t.r);
  return ['Reports',`<div class="fnav"><button data-roff="-1" aria-label="Previous period">‹</button><b>${pLabel(rOff)}<div class="mute" style="font-weight:400">${dS(t.r.s)} – ${dS(t.r.e)}</div></b><button data-roff="1" aria-label="Next period">›</button></div>
  <div class="grid2" style="margin-bottom:24px"><div class="stat"><span>Money in</span><b class="num">${fmt0(t.got,S.base)}</b></div><div class="stat"><span>Spent</span><b class="num">${fmt0(t.sp,S.base)}</b></div><div class="stat"><span>To loans</span><b class="num">${fmt0(t.lo,S.base)}</b></div><div class="stat"><span>Saved</span><b class="num">${fmt0(t.sv,S.base)}</b></div></div>
@@ -750,7 +754,7 @@ function openLog(o={}){editId=o.edit||null;const l=editId&&S.log.find(x=>x.id===
  else{if(o.ref){$('fRef').value=o.ref;fillRef()}$('fAmt').value=o.amt??'';$('fDate').value=ymd(today());$('fNote').value='';if(o.rep){$('fRep').value=o.rep;showBits()}if(o.ref)defCur();if(o.past)$('fAcc').value='';loanBits();laSync()}
  $('lTitle').textContent=l?'Edit entry':'Log';$('fDelete').hidden=!l;$('logSheet').classList.add('on');history.pushState({l:1,s:stack.length},'');setTimeout(()=>{if(!l&&!o.amt)$(o.past?'fCnt':'fAmt').focus()},300)}
 function closeLog(fromPop){$('logSheet').classList.remove('on');editId=null;document.activeElement&&document.activeElement.blur();if(!fromPop&&history.state&&history.state.l)history.back()}
-$('addBtn').onclick=()=>openLog({kind:tab==='savings'?'save':tab==='loans'?'debt':'spend'});
+$('addBtn').onclick=()=>Family.fan([['cart','Spent','spend'],['down','Got paid','income'],['card','Paid a loan','debt'],['flag','Saved','save']].map(([i,n,k])=>[i,n,()=>openLog({kind:k})]));
 $('lCancel').onclick=()=>closeLog();$('lSaveTop').onclick=()=>$('logForm').requestSubmit();
 $('kindSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setKind(b.dataset.k)});
 $('fRef').addEventListener('change',()=>{fillRef();if(!editId)defCur();else{laOwn=false;laSync()}});

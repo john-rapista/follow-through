@@ -10,7 +10,9 @@ It works offline and installs from the browser: Safari on iPhone, Chrome on Andr
 
 ## Privacy
 
-There is no personal data in this repository. What you enter is stored on your own device. It only leaves the device if you turn on an optional feature, such as private sync, photo estimates or a bank connection. Money also looks up exchange rates online.
+There is no personal data in this repository. What you enter is stored on your own device. It only leaves the device if you turn on an optional feature, such as private sync, photo estimates, reminders or a bank connection. Money also looks up exchange rates online.
+
+Reminders use a small service that only receives the kind of reminder, its days and times, your time zone and your device’s notification address. It never receives names, amounts or anything you log.
 
 ## Credits
 

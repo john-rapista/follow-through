@@ -1,0 +1,109 @@
+/* Reminders for all three apps. This phone works out the days and times; the reminder service only gets
+   those, the kind of reminder and the phone's notification address. Nothing you log ever leaves for this. */
+window.Remind=(()=>{
+  const API='https://aqehomllrjjjnxfyxrtf.supabase.co/functions/v1/ft-remind',K='followthrough.remind',DUE='followthrough.due';
+  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),p2=n=>String(n).padStart(2,'0');
+  const key=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),day=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)},plus=(s,n)=>{const d=day(s);d.setDate(d.getDate()+n);return key(d)};
+  const DN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],ALL='1111111',GYM={1:'0010000',2:'0100100',3:'1010100',4:'1101100',5:'1111100',6:'1111110',7:ALL};
+  /* id, unused, name, what it is, on to begin with, time, days. No days means the dates come from somewhere else. */
+  const KINDS=[
+    ['tick','','Tick off your day','A nudge to open Habits before bed',1,'20:30',ALL],
+    ['gym','','Gym days','Follows your plan until you choose your own days',1,'17:30',''],
+    ['water','','Water','A few small nudges through the day',1,'09:30',ALL],
+    ['due','','Payments due','Loans and bills you pay yourself in Money. Automatic ones are left out.',1,'18:00'],
+    ['payday','','Payday','Move your savings before you spend',1,'09:00'],
+    ['checkin','','Sunday check in','Look back at your week',1,'18:00','0000001'],
+    ['body','','How you feel','Once a week: sleep, energy and strength',1,'10:00','0000001'],
+    ['month','','New month','Look at your plan and pick the next steps',1,'09:00'],
+    ['read','','Reading','Two pages counts',0,'21:30',ALL],
+    ['english','','English','Ten minutes, out loud or in writing',0,'12:30','0101000'],
+    ['study','','Study','One hour, or fifteen minutes on a bad week',0,'10:00','0000010'],
+    ['people','','Someone who matters','Call, message or meet up',0,'15:00','0000001'],
+    ['sleep','','Wind down','Put the phone away for the night',0,'22:15',ALL],
+    ['backup','','Back up','On the first of the month. Not needed if Private sync is on.',0,'10:00']];
+  const GROUPS=[['Every day',['tick','gym','water','read','sleep']],['Money',['due','payday']],['Every week',['checkin','body','english','study','people']],['Every month',['month','backup']]];
+  const by=id=>KINDS.find(k=>k[0]===id);
+  const st=()=>Object.assign({on:{},t:{},d:{},n:3,last:'17:30',due:'both'},read(K)),save=s=>{write(K,s);soon()};
+  const isOn=(s,k)=>s.on[k[0]]===undefined?!!k[4]:!!s.on[k[0]],time=(s,k)=>s.t[k[0]]||k[5];
+  const mins=t=>+t.slice(0,2)*60+ +t.slice(3),clock=m=>p2(Math.floor(m/60))+':'+p2(m%60),say=t=>{const h=+t.slice(0,2);return(h%12||12)+(t.slice(3)==='00'?'':':'+t.slice(3))+(h<12?' am':' pm')};
+  /* the plan's stages and payday come from Habits, which shares this phone's storage */
+  const kv=()=>{const d=read('followthrough.data')||{};return{get:k=>d[k]&&d[k][0],all:p=>Object.keys(d).filter(k=>k.startsWith(p)&&d[k][0]).map(k=>({id:k.slice(p.length),...d[k][0]}))}};
+  const stages=()=>{const h=kv(),g=h.get('habit/gym');return h.all('phase/').sort((a,b)=>a.from<b.from?-1:1).map(p=>({from:p.from,to:p.to,n:Math.min(7,(g&&g.targets&&g.targets[p.id])||0)}))};
+  const water=s=>{const a=mins(time(s,by('water'))),z=Math.max(a,mins(s.last)),n=s.n;return[...new Set(Array.from({length:n},(_,i)=>clock(Math.round((n>1?a+(z-a)*i/(n-1):a)/15)*15)))]};
+  const paydays=()=>{const p=kv().get('meta/payday');if(!p)return[];const t=key(new Date()),end=plus(t,120);let x=p;while(x<t)x=plus(x,14);const o=[];for(;x<=end;x=plus(x,14))o.push(x);return o};
+  const firsts=()=>{const d=new Date();return[1,2,3,4].map(i=>key(new Date(d.getFullYear(),d.getMonth()+i,1)))};
+  function plan(){const s=st(),o=[],sg=stages(),from=sg.length?sg[0].from:'2027-01-01';
+    for(const k of KINDS){if(!isOn(s,k))continue;const id=k[0],t=[time(s,k)];
+      if(id==='gym'&&!s.d.gym){(sg.some(p=>p.n)?sg:[{from,n:3}]).forEach(p=>{if(p.n)o.push({id,t,d:GYM[p.n],from:p.from,...(p.to?{to:p.to}:{})})});continue}
+      if(id==='water'){o.push({id,t:water(s),d:ALL});continue}
+      if(id==='due'){const D=read(DUE)||[];if(!D.length)continue;if(s.due!=='day')o.push({id:'due1',t,on:D.map(x=>plus(x,-1))});if(s.due!=='before')o.push({id:'due0',t:['09:00'],on:D});continue}
+      if(id==='payday'){const on=paydays();if(on.length)o.push({id,t,on});continue}
+      if(id==='month'||id==='backup'){o.push({id,t,on:firsts()});continue}
+      const d=s.d[id]||k[6];if(/1/.test(d))o.push({id,t,d,...(id==='tick'||id==='checkin'?{from}:{})})}
+    return o}
+  const days=d=>d===ALL?'Every day':d==='1111100'?'Monday to Friday':d==='0000011'?'Weekends':DN.filter((_,i)=>d[i]==='1').join(', ')||'No days chosen';
+  function sum(s,k){const id=k[0],t=say(time(s,k));
+    if(id==='water')return s.n+' times a day, '+t+' to '+say(s.last);
+    if(id==='due')return(read(DUE)||[]).length?{both:'The day before and on the day',before:'The day before',day:'On the day'}[s.due]:'Nothing due in Money yet';
+    if(id==='payday')return paydays().length?'Every payday at '+t:'Set your payday in Habits first';
+    if(id==='month'||id==='backup')return'The 1st of each month at '+t;
+    if(id==='gym'&&!s.d.gym){const n=stages().filter(p=>p.n),now=key(new Date()),c=n.find(p=>now<=p.to)||n[n.length-1];return days(GYM[c?c.n:3])+' at '+t}
+    return days(s.d[id]||k[6])+' at '+t}
+
+  /* ---- talking to the reminder service ---- */
+  const can=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const call=async b=>{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw 0;return r.json()};
+  const live=()=>!!st().sub&&can()&&Notification.permission==='granted';
+  let tm,busy=false,msg='';const soon=()=>{clearTimeout(tm);tm=setTimeout(push,1200)};
+  async function push(force){if(!live())return;const p=plan(),tz=Intl.DateTimeFormat().resolvedOptions().timeZone,sig=JSON.stringify([p,tz]),s=st();if(force!==true&&s.sent===sig&&Date.now()-(s.at||0)<5*864e5)return;
+    try{const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub){const{key}=await call({hello:1});sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:un64(key)})}
+      const r=await call({save:{sub:sub.toJSON(),tz,plan:p}});if(!r.ok)throw 0;const n=st();n.sent=sig;n.at=Date.now();write(K,n);return true}catch(e){return false}}
+  async function turnOn(){busy=true;msg='';draw();
+    try{if(await Notification.requestPermission()!=='granted'){msg='Notifications are not allowed yet.';return}
+      const s=st();s.sub=1;write(K,s);
+      if(!await push(true)){const n=st();delete n.sub;write(K,n);msg='Could not reach the reminder service. Check your connection and try again.'}
+    }catch(e){msg='This did not work. Try again.'}finally{busy=false;draw()}}
+  async function turnOff(){busy=true;draw();try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub){await call({stop:sub.endpoint});await sub.unsubscribe()}const s=st();delete s.sub;delete s.sent;write(K,s);msg=''}catch(e){msg='Could not turn them off. Check your connection and try again.'}busy=false;draw()}
+  async function test(){busy=true;msg='';draw();try{await push(true);const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription(),r=await call({test:sub.endpoint});msg=r.ok?'Sent. It should show up in a few seconds.':'It did not go through. Turn reminders off and on again.'}catch(e){msg='Could not reach the reminder service. Check your connection and try again.'}busy=false;draw()}
+
+  /* ---- the screen ---- */
+  let R,at='';const back='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',head=n=>`<div class="shead"><button type="button" data-r="back" aria-label="Back">${back}</button><h2>${esc(n)}</h2></div>`;
+  function top(){const ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    if(!can())return`<p>${ios&&!navigator.standalone?'On an iPhone, reminders only work from the app on your Home Screen. Open Follow Through from there and come back here.':'This browser cannot show reminders. Open the app on your phone.'}</p>`;
+    if(Notification.permission==='denied')return'<p>Notifications are blocked for this app. Allow them in your phone’s settings, under Notifications, then come back here.</p>';
+    if(live())return`<p>On for this device. Tap a reminder to change it.</p><div class="two2"><button type="button" class="go2 q" data-r="test" ${busy?'disabled':''}>Send a test</button><button type="button" class="go2 q" data-r="off" ${busy?'disabled':''}>Turn off all</button></div>`;
+    return`<p>Choose what you want below, then turn them on.</p><button type="button" class="go2" data-r="on" ${busy?'disabled':''}>${busy?'Turning on':'Turn on reminders'}</button>`}
+  const step=(l,id,t)=>`<div class="tm"><span>${l}</span><button type="button" data-r="-${id}" aria-label="${l} earlier">−</button><b>${say(t)}</b><button type="button" data-r="+${id}" aria-label="${l} later">+</button></div>`;
+  const pills=(a,v,c)=>`<div class="nn">${a.map(([k,n])=>`<button type="button" data-r="${c}${k}" aria-pressed="${String(v)===String(k)}">${n}</button>`).join('')}</div>`;
+  function draw(){if(!R||!R.open)return;const s=st(),y=R.scrollTop;
+    if(!at){R.innerHTML=head('Reminders')+top()+(msg?`<p role="status"><b>${esc(msg)}</b></p>`:'')+GROUPS.map(([n,ids])=>`<h3 class="mh">${n}</h3><div class="mg">`+ids.map(by).map(k=>`<div class="rr"><button type="button" class="mrow" data-r="open:${k[0]}"><span class="mt"><b>${k[2]}</b><small>${esc(isOn(s,k)?sum(s,k):'Off')}</small></span></button><button type="button" class="sw" role="switch" data-r="sw:${k[0]}" aria-checked="${isOn(s,k)}" aria-label="${k[2]}"></button></div>`).join('')+'</div>').join('')+'<p class="end">The reminder service only gets the kind of reminder, its days and times, and this device’s notification address. It never gets names, amounts or anything you log.</p>'}
+    else{const k=by(at),id=k[0];let h=head(k[2])+`<p>${esc(k[3])}</p><div class="tm"><span>${isOn(s,k)?'On':'Off'}</span><button type="button" class="sw" role="switch" data-r="sw:${id}" aria-checked="${isOn(s,k)}" aria-label="${k[2]}"></button></div>`;
+      if(id==='water')h+=`<h3>How many times a day</h3>${pills([2,3,4,5,6].map(n=>[n,n]),s.n,'n')}<h3>When</h3>${step('First','t',time(s,k))}${step('Last','l',s.last)}`;
+      else if(id==='due')h+=`<h3>When</h3>${pills([['both','Both'],['before','The day before'],['day','On the day']],s.due,'u')}${s.due!=='day'?step('Day before','t',time(s,k)):''}${s.due!=='before'?'<p>On the day comes at 9 am.</p>':''}`;
+      else{if(k[6]!==undefined){const now=key(new Date()),n=stages().filter(p=>p.n),c=n.find(p=>now<=p.to)||n[n.length-1],d=s.d[id]||k[6]||GYM[c?c.n:3];h+=`<h3>Days</h3><div class="wd">${DN.map((x,i)=>`<button type="button" data-r="d${i}" aria-pressed="${d[i]==='1'}" aria-label="${x}">${x[0]}</button>`).join('')}</div>`;if(id==='gym')h+=s.d.gym?'<button type="button" class="go2 q" data-r="follow">Follow my plan instead</button>':'<p>These change by themselves when your plan moves to the next stage.</p>'}
+        h+=`<h3>Time</h3>${step('Remind me at','t',time(s,k))}`}
+      R.innerHTML=h}
+    R.scrollTop=y}
+  function away(){const e=R;if(matchMedia('(prefers-reduced-motion:reduce)').matches||!e.animate){e.dataset.ghost=1;e.close();delete e.dataset.ghost;return refresh()}
+    e.animate([{transform:'none'},{transform:'translateX(100%)'}],{duration:220,easing:'cubic-bezier(.5,0,.9,.6)'}).onfinish=()=>{e.dataset.ghost=1;e.close();delete e.dataset.ghost;refresh()}}
+  const refresh=()=>document.querySelectorAll('[data-remind] small').forEach(x=>x.textContent=state());
+  function goBack(){if(at){at='';msg='';return draw()}away()}
+  function on(c){const s=st(),id=at;
+    if(c==='back')return goBack();if(c==='on')return turnOn();if(c==='off')return turnOff();if(c==='test')return test();
+    if(c.startsWith('open:')){at=c.slice(5);R.scrollTop=0;return draw()}
+    if(c.startsWith('sw:')){const k=by(c.slice(3));s.on[k[0]]=!isOn(s,k);save(s);return draw()}
+    const k=by(id);
+    if(c==='follow')delete s.d.gym;
+    else if(c[0]==='n')s.n=+c.slice(1);else if(c[0]==='u')s.due=c.slice(1);
+    else if(c[0]==='d'){const b=[...R.querySelectorAll('.wd button')].map(x=>x.getAttribute('aria-pressed')==='true'?'1':'0');b[+c[1]]=b[+c[1]]==='1'?'0':'1';if(!b.includes('1'))return;s.d[id]=b.join('')}
+    else{const v=c[1]==='l'?s.last:time(s,k),n=Math.max(300,Math.min(1425,mins(v)+(c[0]==='+'?15:-15)));
+      if(id==='water'){if(c[1]==='l'){if(n<mins(time(s,k))+60)return;s.last=clock(n)}else{if(n>mins(s.last)-60)return;s.t.water=clock(n)}}else s.t[id]=clock(n)}
+    save(s);draw()}
+  function open(){if(!R){R=document.createElement('dialog');R.id='rem';document.body.append(R);R.addEventListener('click',e=>{e.stopPropagation();if(e.target===R)return away();const b=e.target.closest('[data-r]');if(b&&!b.disabled)on(b.dataset.r)});R.addEventListener('close',e=>e.stopPropagation());R.addEventListener('cancel',e=>{e.preventDefault();e.stopPropagation();goBack()})}
+    at='';msg='';R.showModal();draw();R.scrollTop=0;if(document.activeElement&&R.contains(document.activeElement))document.activeElement.blur()}
+  document.addEventListener('click',e=>{if(e.target.closest('[data-remind]')){e.preventDefault();e.stopPropagation();open()}},true);
+  const state=()=>live()?'On for this device':'Not on yet';
+  addEventListener('load',()=>setTimeout(push,2500));document.addEventListener('visibilitychange',()=>{if(!document.hidden)soon()});
+  return{open,state,plan,due(d){if(JSON.stringify(d)!==JSON.stringify(read(DUE)||[])){write(DUE,d);soon()}}};
+})();

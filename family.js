@@ -1,5 +1,5 @@
 'use strict';
-window.FTV=31;
+window.FTV=32;
 /* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
 window.Family=(()=>{
   const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -8,6 +8,7 @@ window.Family=(()=>{
   const NAMES={plan:'Habits',loaded:'Loaded',money:'Money'},URLS={plan:'./',loaded:'loaded.html',money:'money.html'};
   const I={plan:'<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.6"/>',loaded:'<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>',money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M7 15h3"/>'};
   const svg=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+  const FI={book:'<path d="M12 7c-2-1.6-5-2-8-1.6v12c3-.4 6 0 8 1.6 2-1.6 5-2 8-1.6v-12c-3-.4-6 0-8 1.6zM12 7v12"/>',flag:'<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>',loop:I.plan,bar:I.loaded,food:'<path d="M7 3v7a2 2 0 004 0V3M9 12v9M16 3c-2 2-2 7 0 9v9"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',pen:'<path d="M4 20l1-5L16 4l4 4L9 19z"/>',cart:'<path d="M4 5h2l2 10h9l2-7H7M9.5 19h.01M16 19h.01"/>',down:'<path d="M12 4v13M6 11l6 6 6-6M5 20h14"/>',card:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18"/>'};
   const bar=document.createElement('div');bar.id='fam';
   bar.innerHTML=`<button data-fam="extra" aria-label="Discover">${svg('<circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z"/>')}</button><button class="ttl" data-fam="menu" aria-haspopup="true" aria-expanded="false"></button><button data-fam="more" aria-label="${app==='money'?'Menu':'Settings'}">${svg('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`;
   const left=bar.querySelector('[data-fam=extra]'),compass=left.innerHTML,ttl=bar.querySelector('.ttl'),chev=svg('<path d="M5 9l7 7 7-7"/>');
@@ -26,10 +27,20 @@ window.Family=(()=>{
     glance(t){try{const g=glances();g[app]=[t,day()];localStorage.setItem(GK,JSON.stringify(g))}catch(e){}},
     /* a heading with one number beside it, used instead of a row of figures */
     line:(name,n)=>`<div class="sect"><h2>${esc(name)}</h2><span>${esc(n)}</span></div>`,
+    /* the dark mode switch in every menu */
+    look(){const v=LS('followthrough.look')||'';return`<div class="mrow lk"><span class="mt"><b>Dark mode</b></span><span class="sg" role="group" aria-label="Dark mode">${[['','Auto'],['light','Off'],['dark','On']].map(([k,n])=>`<button type="button" data-look="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</span></div>`},
     /* one row of a menu, the same in every app */
-    row:(icon,name,desc,attrs)=>`<button type="button" class="mrow" ${attrs}><span class="mi" aria-hidden="true">${icon}</span><span class="mt"><b>${esc(name)}</b><small>${esc(desc)}</small></span></button>`,
+    head:n=>`<h3 class="mh">${n}</h3>`,
+    row:(name,desc,attrs)=>`<button type="button" class="mrow" ${attrs}><span class="mt"><b>${esc(name)}</b><small>${esc(desc)}</small></span></button>`,
+    /* the + button: its choices spring up from it, nearest first. Each is [icon, name, attributes or what to do] */
+    fan(list){if(document.getElementById('fan'))return;const n=nav(),p=n&&n.querySelector('.plus,.add');if(!p)return;const r=p.getBoundingClientRect(),E=document.createElement('div'),x=r.left+r.width/2,y=r.top+r.height/2;E.id='fan';E.setAttribute('role','dialog');E.setAttribute('aria-modal','true');E.setAttribute('aria-label','Add');
+      E.innerHTML=list.map(([i,t,a],k)=>`<button type="button" class="fi" data-f="${k}" ${typeof a==='string'?a:''} style="left:${x}px;top:${y-78-k*70}px;--k:${k};--up:${78+k*70}px"><i>${svg(FI[i])}</i>${esc(t)}</button>`).join('')+`<button type="button" class="fx" aria-label="Close" style="left:${x}px;top:${y}px">${svg('<path d="M12 5v14M5 12h14"/>')}</button>`;
+      let gone=false;const bye=()=>{if(gone)return;gone=true;E.classList.add('bye');removeEventListener('popstate',bye);document.removeEventListener('keydown',esc_,true);E.style.pointerEvents='none';setTimeout(()=>E.remove(),200)},esc_=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();bye()}else if(e.key==='Tab'){const f=[...E.querySelectorAll('button')],i=f.indexOf(document.activeElement);e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus()}};
+      E.addEventListener('click',e=>{const b=e.target.closest('.fi');bye();if(b){const a=list[+b.dataset.f][2];if(typeof a==='function'){e.stopPropagation();a()}}});
+      document.body.append(E);addEventListener('popstate',bye);document.addEventListener('keydown',esc_,true)},
     /* one circle a day: [label, number, state, extra attributes] */
     week:d=>`<div class="circ">${d.map(([l,n,s,x])=>`<button class="${s}" ${x||''}><i>${esc(n)}</i>${esc(l)}</button>`).join('')}</div>`};
+  document.addEventListener('click',e=>{const b=e.target.closest('button[data-look]');if(!b)return;e.stopPropagation();setLook(b.dataset.look);document.querySelectorAll('button[data-look]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.look===b.dataset.look))},true);
   document.addEventListener('click',e=>{const b=e.target.closest('[data-fam]');if(!b)return;
     if(b.dataset.fam==='back'){const p=F.page&&F.page();if(p)p.back();return}
     if(b.dataset.fam==='menu')return show(drop.hidden||drop.className==='bye');
@@ -89,7 +100,7 @@ window.Family=(()=>{
   /* Discover belongs to the app that is open. Habits has its own page; Loaded and Money use this one. */
   if(app!=='plan'){let dt=0,D;const TK='followthrough.tried',tried=()=>{try{return JSON.parse(LS(TK))||{}}catch(e){return{}}};
     const TICK=svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),draw=()=>{const all=window.DISCOVER[app],[,note,rows]=all[dt],t=tried();
-      D.innerHTML=`<div class="shead"><button type="button" data-d="close" aria-label="Back">${svg('<path d="M15 5l-7 7 7 7"/>')}</button><h2>Discover</h2></div><div class="dtabs" role="group" aria-label="Topic">${all.map((x,i)=>`<button type="button" data-d="t${i}" aria-pressed="${i===dt}">${x[0]}</button>`).join('')}</div><div class="dl2"><p>${esc(note)}</p>${rows.map(([n,w,k],i)=>{const on=!!t[n],in_=`<span><b>${esc(n)}</b><small>${esc(w)}</small></span>`;return`<div class="dr ${on?'on':''}"><button type="button" class="dk" data-d="k${i}" aria-pressed="${on}" aria-label="Tick ${esc(n)}"><i>${TICK}</i></button><button type="button" class="dm" data-d="${k==='go'?'g':'k'}${i}" ${k==='go'?'':'tabindex="-1"'}>${in_}${k==='go'?`<em>${svg('<path d="M9 5l7 7-7 7"/>')}</em>`:''}</button></div>`}).join('')}</div>`};
+      D.innerHTML=`<div class="shead"><button type="button" data-d="close" aria-label="Back">${svg('<path d="M15 5l-7 7 7 7"/>')}</button><h2>Discover</h2></div><div class="dtabs" role="group" aria-label="Topic">${all.map((x,i)=>`<button type="button" data-d="t${i}" aria-pressed="${i===dt}">${x[0]}</button>`).join('')}</div><div class="dl2"><p>${esc(note)}</p>${rows.map((r,i)=>[r,i]).sort((a,b)=>!!t[a[0][0]]-!!t[b[0][0]]).map(([[n,w,k],i])=>{const on=!!t[n],in_=`<span><b>${esc(n)}</b><small>${esc(w)}</small></span>`;return`<div class="dr ${on?'on':''}"><button type="button" class="dk" data-d="k${i}" aria-pressed="${on}" aria-label="Tick ${esc(n)}"><i><u>${i+1}</u>${TICK}</i></button><button type="button" class="dm" data-d="${k==='go'?'g':'k'}${i}" ${k==='go'?'':'tabindex="-1"'}>${in_}${k==='go'?`<em>${svg('<path d="M9 5l7 7-7 7"/>')}</em>`:''}</button></div>`}).join('')}</div>`};
     F.on.extra=()=>{if(!D){D=document.createElement('dialog');D.id='disc';document.body.append(D);D.addEventListener('click',e=>{if(e.target===D)return D.close();const b=e.target.closest('[data-d]');if(!b)return;const c=b.dataset.d,i=+c.slice(1);if(c==='close')return D.close();
         if(c[0]==='t'){const d=i>dt?1:-1;if(i===dt)return;dt=i;draw();return Motion.month(D.querySelector('.dl2'),d)}
         const n=window.DISCOVER[app][dt][2][i][0];if(c[0]==='g'){D.close();return F.open&&F.open(n)}
