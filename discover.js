@@ -57,7 +57,7 @@ money:[
 ["Fun","In order: free first. Good days that cost very little.",[
 ["Swim at Mission Bay","Pack a snack and stay for the sunset.","tick"],
 ["Picnic on Maungawhau","Everyone brings one thing.","tick"],
-["Library haul","Borrow a novel, a film and something you would never buy.","tick"],
+["Bookshop crawl","Unity, Hard to Find and Time Out. One book each.","tick"],
 ["Game night at home","Cards count. The loser does the dishes.","tick"],
 ["Cook-off with friends","Same ingredients, two teams, one judge.","tick"],
 ["Film night on the wall","A bed sheet, a borrowed projector and popcorn.","tick"],

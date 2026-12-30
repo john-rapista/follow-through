@@ -1,28 +1,29 @@
 'use strict';
-window.FTV=34;
+window.FTV=35;
 /* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
 window.Family=(()=>{
   const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
   const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const app=document.documentElement.dataset.app;
   const NAMES={plan:'Habits',loaded:'Loaded',money:'Money'},URLS={plan:'./',loaded:'loaded.html',money:'money.html'};
-  const I={plan:'<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.6"/>',loaded:'<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>',money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M7 15h3"/>'};
+  const I={plan:'<path d="M12 21v-9"/><path d="M12 12c0-4.200 3-6.800 8.200-6.800 0 4.600-3 6.800-8.200 6.800z"/><path d="M12 15.500c0-3.400-2.600-5.800-7.700-5.800 0 4 2.600 5.800 7.700 5.800z"/>',loaded:'<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>',money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M7 15h3"/>'};
   const svg=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
   const FI={book:'<path d="M12 7c-2-1.6-5-2-8-1.6v12c3-.4 6 0 8 1.6 2-1.6 5-2 8-1.6v-12c-3-.4-6 0-8 1.6zM12 7v12"/>',flag:'<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>',loop:I.plan,bar:I.loaded,food:'<path d="M7 3v7a2 2 0 004 0V3M9 12v9M16 3c-2 2-2 7 0 9v9"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',pen:'<path d="M4 20l1-5L16 4l4 4L9 19z"/>',cart:'<path d="M4 5h2l2 10h9l2-7H7M9.5 19h.01M16 19h.01"/>',down:'<path d="M12 4v13M6 11l6 6 6-6M5 20h14"/>',card:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18"/>'};
   const bar=document.createElement('div');bar.id='fam';
   bar.innerHTML=`<button data-fam="extra" aria-label="Discover">${svg('<circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z"/>')}</button><button class="ttl" data-fam="menu" aria-haspopup="true" aria-expanded="false"></button><button data-fam="more" aria-label="${app==='money'?'Menu':'Settings'}">${svg('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`;
   const left=bar.querySelector('[data-fam=extra]'),compass=left.innerHTML,ttl=bar.querySelector('.ttl'),chev=svg('<path d="M5 9l7 7 7-7"/>');
+  const mark='<span class="mk" aria-hidden="true">'+svg(I[app])+'</span>';
   /* The name pulls down a curtain with the three apps as circles, like the day circles */
   const GK='followthrough.glance',day=()=>new Date().toDateString();
   const glances=()=>{try{return JSON.parse(LS(GK))||{}}catch(e){return{}}};
   const drop=document.createElement('div');drop.id='drop';drop.hidden=true;document.body.append(drop);let shut;
   const show=v=>{clearTimeout(shut);ttl.setAttribute('aria-expanded',v);
-    if(v){drop.className='';drop.innerHTML=`<div class="tray"><button type="button" class="cur" data-fam="menu" aria-label="Close"><b>${NAMES[app]}</b>${chev}</button><div class="trio">${Object.keys(NAMES).map(k=>k===app?`<button type="button" data-fam="menu" aria-current="true"><i>${svg(I[k])}</i>${NAMES[k]}</button>`:`<a href="${URLS[k]}"><i>${svg(I[k])}</i>${NAMES[k]}</a>`).join('')}</div></div>`;drop.hidden=false}
+    if(v){drop.className='';drop.innerHTML=`<div class="tray"><button type="button" class="cur" data-fam="menu" aria-label="Close">${mark}<b>${NAMES[app]}</b>${chev}</button><div class="trio">${Object.keys(NAMES).map(k=>k===app?`<button type="button" data-fam="menu" aria-current="true"><i>${svg(I[k])}</i>${NAMES[k]}</button>`:`<a href="${URLS[k]}"><i>${svg(I[k])}</i>${NAMES[k]}</a>`).join('')}</div></div>`;drop.hidden=false}
     else if(!drop.hidden){drop.className='bye';shut=setTimeout(()=>drop.hidden=true,235)}};
   drop.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();a.classList.add('go');const h=a.getAttribute('href');return setTimeout(()=>F.visit(h),110)}if(e.target===drop)show(false)});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drop.hidden)show(false)});addEventListener('pageshow',()=>{drop.hidden=true;ttl.setAttribute('aria-expanded','false')});
   /* second-level pages: the bar turns into a back button and the page's name */
-  let sub=null;const syncBar=()=>{const p=F.page?F.page():null,n=p?p.title:'';if(n===sub)return;sub=n;document.documentElement.classList.toggle('sub',!!p);left.dataset.fam=p?'back':'extra';left.setAttribute('aria-label',p?'Back':'Discover');left.innerHTML=p?svg('<path d="M15 5l-7 7 7 7"/>'):compass;ttl.innerHTML=p?esc(n):NAMES[app]+chev;ttl.disabled=!!p;p?ttl.removeAttribute('aria-label'):ttl.setAttribute('aria-label',NAMES[app]+'. Switch app')};
+  let sub=null;const syncBar=()=>{const p=F.page?F.page():null,n=p?p.title:'';if(n===sub)return;sub=n;document.documentElement.classList.toggle('sub',!!p);left.dataset.fam=p?'back':'extra';left.setAttribute('aria-label',p?'Back':'Discover');left.innerHTML=p?svg('<path d="M15 5l-7 7 7 7"/>'):compass;ttl.innerHTML=p?esc(n):mark+NAMES[app]+chev;ttl.disabled=!!p;p?ttl.removeAttribute('aria-label'):ttl.setAttribute('aria-label',NAMES[app]+'. Switch app')};
   const F={bar,on:{},
     glance(t){try{const g=glances();g[app]=[t,day()];localStorage.setItem(GK,JSON.stringify(g))}catch(e){}},
     /* a heading with one number beside it, used instead of a row of figures */
@@ -32,9 +33,9 @@ window.Family=(()=>{
     /* one row of a menu, the same in every app */
     head:n=>`<h3 class="mh">${n}</h3>`,
     row:(name,desc,attrs)=>`<button type="button" class="mrow" ${attrs}><span class="mt"><b>${esc(name)}</b><small>${esc(desc)}</small></span></button>`,
-    /* the + button: its choices spring up in an arc above it, names underneath. pick is the blue one. Each is [icon, name, attributes or what to do] */
+    /* the + button: its choices rise in a row above it. Each is [icon, name, attributes or what to do, full name]; pick is the blue one. */
     fan(list,pick=0){if(document.getElementById('fan'))return;const n=nav(),p=n&&n.querySelector('.plus,.add');if(!p)return;const r=p.getBoundingClientRect(),E=document.createElement('div'),x=r.left+r.width/2,y=r.top+r.height/2;E.id='fan';E.setAttribute('role','dialog');E.setAttribute('aria-modal','true');E.setAttribute('aria-label','Add');
-      E.innerHTML=list.map(([i,t,a],k)=>{const m=list.length,o=k-(m-1)/2,dx=o*Math.min(m>3?90:108,(innerWidth-84)/(m-1)),dy=-(m>3?156:158)+Math.abs(o)**2*(m>3?17:30);return`<button type="button" class="fo ${k===pick?'first':''}" data-f="${k}" ${typeof a==='string'?a:''} style="left:${x+dx}px;top:${y+dy}px;--k:${Math.abs(o)};--dx:${-dx}px;--up:${-dy}px"><i>${svg(FI[i])}</i><span>${esc(t)}</span></button>`}).join('')+`<button type="button" class="fx" aria-label="Close" style="left:${x}px;top:${y}px">${svg('<path d="M12 5v14M5 12h14"/>')}</button>`;
+      E.innerHTML=`<div class="row1" style="bottom:${innerHeight-y+52}px">${list.map(([i,t,a,full],k)=>`<button type="button" class="fo ${k===pick?'first':''}" data-f="${k}" ${typeof a==='string'?a:''} aria-label="${esc(full||t)}" style="--k:${Math.abs(k-(list.length-1)/2)}"><i>${svg(FI[i])}</i>${esc(t)}</button>`).join('')}</div><button type="button" class="fx" aria-label="Close" style="left:${x}px;top:${y}px">${svg('<path d="M12 5v14M5 12h14"/>')}</button>`;
       let gone=false;const bye=()=>{if(gone)return;gone=true;E.classList.add('bye');removeEventListener('popstate',bye);document.removeEventListener('keydown',esc_,true);E.style.pointerEvents='none';setTimeout(()=>E.remove(),200)},esc_=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();bye()}else if(e.key==='Tab'){const f=[...E.querySelectorAll('button')],i=f.indexOf(document.activeElement);e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus()}};
       E.addEventListener('click',e=>{const b=e.target.closest(".fo");bye();if(b){const a=list[+b.dataset.f][2];if(typeof a==='function'){e.stopPropagation();a()}}});
       document.body.append(E);addEventListener('popstate',bye);document.addEventListener('keydown',esc_,true)},

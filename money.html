@@ -754,7 +754,7 @@ function openLog(o={}){editId=o.edit||null;const l=editId&&S.log.find(x=>x.id===
  else{if(o.ref){$('fRef').value=o.ref;fillRef()}$('fAmt').value=o.amt??'';$('fDate').value=ymd(today());$('fNote').value='';if(o.rep){$('fRep').value=o.rep;showBits()}if(o.ref)defCur();if(o.past)$('fAcc').value='';loanBits();laSync()}
  $('lTitle').textContent=l?'Edit entry':'Log';$('fDelete').hidden=!l;$('logSheet').classList.add('on');history.pushState({l:1,s:stack.length},'');setTimeout(()=>{if(!l&&!o.amt)$(o.past?'fCnt':'fAmt').focus()},300)}
 function closeLog(fromPop){$('logSheet').classList.remove('on');editId=null;document.activeElement&&document.activeElement.blur();if(!fromPop&&history.state&&history.state.l)history.back()}
-$('addBtn').onclick=()=>Family.fan([['cart','Spent','spend'],['down','Got paid','income'],['card','Paid a loan','debt'],['flag','Saved','save']].map(([i,n,k])=>[i,n,()=>openLog({kind:k})]));
+$('addBtn').onclick=()=>Family.fan([['cart','Spend','spend'],['down','Income','income'],['card','Loan','debt'],['flag','Save','save']].map(([i,n,k])=>[i,n,()=>openLog({kind:k})]));
 $('lCancel').onclick=()=>closeLog();$('lSaveTop').onclick=()=>$('logForm').requestSubmit();
 $('kindSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setKind(b.dataset.k)});
 $('fRef').addEventListener('change',()=>{fillRef();if(!editId)defCur();else{laOwn=false;laSync()}});
