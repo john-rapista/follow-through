@@ -22,6 +22,7 @@ targets:
         WKAppBoundDomains: [john-rapista.github.io]
         NSCameraUsageDescription: To photograph a meal when you ask for an estimate.
         NSPhotoLibraryUsageDescription: To pick a photo of a meal when you ask for an estimate.
+        NSFaceIDUsageDescription: To open Janus without typing your PIN.
         ITSAppUsesNonExemptEncryption: false
   JanusLive:
     type: app-extension

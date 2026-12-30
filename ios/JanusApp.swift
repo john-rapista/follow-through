@@ -1,3 +1,4 @@
+import LocalAuthentication
 import SwiftUI
 import UIKit
 import WebKit
@@ -22,11 +23,13 @@ struct Page: UIViewControllerRepresentable {
     func updateUIViewController(_ c: Browser, context: Context) {}
 }
 
-final class Browser: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
+final class Browser: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, WKDownloadDelegate {
     private let home = URL(string: "https://john-rapista.github.io/follow-through/")!
     private var web: WKWebView!
     private let retry = UIButton(type: .system)
     private var saved: URL?
+    /// only for checking the glass while building: opens Loaded with something colourful behind the bar
+    private static let checking = ProcessInfo.processInfo.arguments.contains("-glass")
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -36,10 +39,14 @@ final class Browser: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScr
         c.allowsInlineMediaPlayback = true
         c.mediaTypesRequiringUserActionForPlayback = []
         c.userContentController.add(self, name: "janus")
+        c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "janusFace")
+        // lets the page use Apple's own glass for its floating bars. Not a public setting, so it is skipped if a future iOS drops it.
+        if c.preferences.responds(to: NSSelectorFromString("_setUseSystemAppearance:")) { c.preferences.setValue(true, forKey: "useSystemAppearance") }
         web = WKWebView(frame: view.bounds, configuration: c)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.navigationDelegate = self; web.uiDelegate = self
         web.isOpaque = false; web.backgroundColor = .clear
+        web.pageZoom = UserDefaults.standard.object(forKey: "size") as? Double ?? 0.94
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.scrollView.showsVerticalScrollIndicator = false
         view.addSubview(web)
@@ -51,11 +58,21 @@ final class Browser: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScr
         Workout.shared.tellPage = { [weak self] js in self?.web.evaluateJavaScript(js) }
         load()
     }
-    private func load() { retry.isHidden = true; web.load(URLRequest(url: home)) }
+    private func load() { retry.isHidden = true; web.load(URLRequest(url: Self.checking ? home.appendingPathComponent("loaded.html") : home)) }
 
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
         guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == home.host, let d = m.body as? [String: Any] else { return }
+        if let z = (d["size"] as? NSNumber)?.doubleValue { web.pageZoom = min(max(z, 0.8), 1.2); UserDefaults.standard.set(web.pageZoom, forKey: "size"); return }
         Workout.shared.page(d)
+    }
+
+    /// Face ID for the app lock. The page only hears yes or no.
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage, replyHandler reply: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == home.host else { return reply(false, nil) }
+        let x = LAContext(); x.localizedFallbackTitle = ""
+        guard x.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return reply(false, nil) }
+        guard m.body as? String == "ask" else { return reply(true, nil) }
+        x.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Open Janus") { ok, _ in DispatchQueue.main.async { reply(ok, nil) } }
     }
 
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction) async -> WKNavigationActionPolicy {
@@ -76,6 +93,7 @@ final class Browser: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScr
     func webView(_ w: WKWebView, didCommit n: WKNavigation!) { NSLog("JANUS commit") }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         NSLog("JANUS finish")
+        if Self.checking { w.evaluateJavaScript("document.body.insertAdjacentHTML('beforeend', Array.from({length: 60}, (_, i) => '<p style=\\'margin:0;padding:12px 20px;font:700 22px system-ui;color:#fff;background:hsl(' + i * 47 + ' 70% 45%)\\'>Bench press, row and squat ' + i + '</p>').join('')); scrollTo(0, 900); document.documentElement.className + ' ' + CSS.supports('-apple-visual-effect', '-apple-system-glass-material') + ' ' + window.FTV") { r, e in NSLog("JANUS glass: %@ %@", String(describing: r), String(describing: e)) } }
         w.evaluateJavaScript("[window.FTV, document.body ? document.body.innerText.slice(0, 80) : '', !!document.querySelector('#hello'), innerWidth + 'x' + innerHeight].join(' | ')") { r, e in NSLog("JANUS page: %@ %@", String(describing: r), String(describing: e)) }
     }
     func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { NSLog("JANUS failed %@", e.localizedDescription) }
