@@ -1,5 +1,5 @@
 'use strict';
-window.FTV=33;
+window.FTV=34;
 /* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
 window.Family=(()=>{
   const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -32,11 +32,11 @@ window.Family=(()=>{
     /* one row of a menu, the same in every app */
     head:n=>`<h3 class="mh">${n}</h3>`,
     row:(name,desc,attrs)=>`<button type="button" class="mrow" ${attrs}><span class="mt"><b>${esc(name)}</b><small>${esc(desc)}</small></span></button>`,
-    /* the + button: its choices spring up from it, nearest first. Each is [icon, name, attributes or what to do] */
-    fan(list){if(document.getElementById('fan'))return;const n=nav(),p=n&&n.querySelector('.plus,.add');if(!p)return;const r=p.getBoundingClientRect(),E=document.createElement('div'),x=r.left+r.width/2,y=r.top+r.height/2;E.id='fan';E.setAttribute('role','dialog');E.setAttribute('aria-modal','true');E.setAttribute('aria-label','Add');
-      E.innerHTML=list.map(([i,t,a],k)=>`<button type="button" class="fi" data-f="${k}" ${typeof a==='string'?a:''} style="left:${x}px;top:${y-78-k*70}px;--k:${k};--up:${78+k*70}px"><i>${svg(FI[i])}</i>${esc(t)}</button>`).join('')+`<button type="button" class="fx" aria-label="Close" style="left:${x}px;top:${y}px">${svg('<path d="M12 5v14M5 12h14"/>')}</button>`;
+    /* the + button: its choices spring up in an arc above it, names underneath. pick is the blue one. Each is [icon, name, attributes or what to do] */
+    fan(list,pick=0){if(document.getElementById('fan'))return;const n=nav(),p=n&&n.querySelector('.plus,.add');if(!p)return;const r=p.getBoundingClientRect(),E=document.createElement('div'),x=r.left+r.width/2,y=r.top+r.height/2;E.id='fan';E.setAttribute('role','dialog');E.setAttribute('aria-modal','true');E.setAttribute('aria-label','Add');
+      E.innerHTML=list.map(([i,t,a],k)=>{const m=list.length,o=k-(m-1)/2,dx=o*Math.min(m>3?90:108,(innerWidth-84)/(m-1)),dy=-(m>3?156:158)+Math.abs(o)**2*(m>3?17:30);return`<button type="button" class="fo ${k===pick?'first':''}" data-f="${k}" ${typeof a==='string'?a:''} style="left:${x+dx}px;top:${y+dy}px;--k:${Math.abs(o)};--dx:${-dx}px;--up:${-dy}px"><i>${svg(FI[i])}</i><span>${esc(t)}</span></button>`}).join('')+`<button type="button" class="fx" aria-label="Close" style="left:${x}px;top:${y}px">${svg('<path d="M12 5v14M5 12h14"/>')}</button>`;
       let gone=false;const bye=()=>{if(gone)return;gone=true;E.classList.add('bye');removeEventListener('popstate',bye);document.removeEventListener('keydown',esc_,true);E.style.pointerEvents='none';setTimeout(()=>E.remove(),200)},esc_=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();bye()}else if(e.key==='Tab'){const f=[...E.querySelectorAll('button')],i=f.indexOf(document.activeElement);e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus()}};
-      E.addEventListener('click',e=>{const b=e.target.closest('.fi');bye();if(b){const a=list[+b.dataset.f][2];if(typeof a==='function'){e.stopPropagation();a()}}});
+      E.addEventListener('click',e=>{const b=e.target.closest(".fo");bye();if(b){const a=list[+b.dataset.f][2];if(typeof a==='function'){e.stopPropagation();a()}}});
       document.body.append(E);addEventListener('popstate',bye);document.addEventListener('keydown',esc_,true)},
     /* one circle a day: [label, number, state, extra attributes] */
     week:d=>`<div class="circ">${d.map(([l,n,s,x])=>`<button class="${s}" ${x||''}><i>${esc(n)}</i>${esc(l)}</button>`).join('')}</div>`};
