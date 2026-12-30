@@ -219,7 +219,14 @@ function setStatus(t){$('status').textContent=t}
 function dueDays(){const A=new Set,t=today(),end=addD(t,120);
  S.debts.forEach(d=>{if(bal(d)<=0||!(+d.pay>0))return;const n=nextDue(d);let x=n.paid?nextAfter(d,n.date):n.date;for(let i=0;x<=end&&i<60;i++){A.add(ymd(x));x=nextAfter(d,x)}});
  S.rules.forEach(r=>{if(r.auto||r.kind==='income'||!r.next)return;let x=r.next;for(let i=0;x<=ymd(end)&&i<400;i++){if(x>=ymd(t))A.add(x);x=adv(r,x)}});return[...A].sort()}
-function persist(){Sync.touch();try{Remind.due(dueDays())}catch(e){}const body=JSON.stringify(S);saving=saving.then(async()=>{try{if(CAP&&PL.Preferences)await PL.Preferences.set({key:KEY,value:body});else localStorage.setItem(KEY,body);setStatus('Saved on this phone')}catch(e){setStatus('Could not save')}});scheduleReminders();if(noRate().length&&Date.now()-rateTry>30000)setTimeout(updateRate,50)}
+/* names and amounts for the iPhone app's own reminders. Kept on this phone, never sent to the reminder service. */
+function dueWords(){const b={},pay={},t=today(),end=ymd(addD(t,70)),put=(k,n,a,c)=>(b[k]=b[k]||[]).push([n,fmt(a,c)]);
+ S.debts.forEach(d=>{if(bal(d)<=0||!(+d.pay>0))return;const n=nextDue(d);let x=n.paid?nextAfter(d,n.date):n.date,left=bal(d);for(let i=0;ymd(x)<=end&&i<20&&left>.005;i++){const a=Math.min(+d.pay,left);put(ymd(x),d.name,a,d.cur);left-=a;x=nextAfter(d,x)}});
+ S.rules.forEach(r=>{if(r.auto||r.kind==='income'||!r.next)return;let x=r.next;for(let i=0;x<=end&&i<80;i++){if(x>=ymd(t))put(x,r.note||entryName(r),r.amt,r.cur||S.base);x=adv(r,x)}});
+ if(planOn())planRun().rows.slice(0,6).forEach(r=>{pay[r.date]=r.pays.map(p=>[p.name,fmt(p.amt,S.base),p.hold?1:0])});
+ return{b,pay}}
+const tellRemind=()=>{try{Remind.due(dueDays(),dueWords())}catch(e){}};
+function persist(){Sync.touch();tellRemind();const body=JSON.stringify(S);saving=saving.then(async()=>{try{if(CAP&&PL.Preferences)await PL.Preferences.set({key:KEY,value:body});else localStorage.setItem(KEY,body);setStatus('Saved on this phone')}catch(e){setStatus('Could not save')}});scheduleReminders();if(noRate().length&&Date.now()-rateTry>30000)setTimeout(updateRate,50)}
 function migrate(o){
  const wasV=+o.v||0;o=Object.assign(structuredClone(BLANK),o);o.v=wasV;['log','debts','cats','goals','accounts','rules'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[]});if(!Array.isArray(o.widgets))o.widgets=structuredClone(DEFW);if(!PW[o.period])o.period='Fortnightly';o.cats.forEach(c=>{if(c.icon===undefined)c.icon=guess(c.name)});
  if(!o.goals.length&&(o.visaGoal||o.visaDate||o.log.some(l=>l.kind==='save')))o.goals=[{id:'visa',name:'Savings',target:+o.visaGoal||0,date:o.visaDate||'',start:+o.visaSaved||0}];
@@ -232,7 +239,7 @@ function load(obj){let o={};try{o=JSON.parse(JSON.stringify(obj||{}))}catch(e){}
 (async()=>{await null;let raw=null;
  try{raw=CAP&&PL.Preferences?(await PL.Preferences.get({key:KEY})).value:localStorage.getItem(KEY)}catch(e){}
  let obj=null;try{obj=raw?JSON.parse(raw):null}catch(e){}
- const fresh=!obj;load(obj||BLANK);setStatus(fresh?'':'Saved on this phone');try{Remind.due(dueDays())}catch(e){}try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){};updateRate();scheduleReminders();autoRun();
+ const fresh=!obj;load(obj||BLANK);setStatus(fresh?'':'Saved on this phone');tellRemind();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){};updateRate();scheduleReminders();autoRun();
  Sync.say=m=>toast(m);Sync.attach('money',{get:()=>S,busy:()=>!!(pinMode||stack.length||$('logSheet').classList.contains('on')||/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||'')),set(o){S=migrate(o);hist=[];undoState();persist();render()},reread(){try{load(JSON.parse(localStorage.getItem(KEY))||BLANK)}catch(e){}hist=[];undoState()}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){const a=document.activeElement;if(!a||!/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))render();updateRate();autoRun()}});
 })();
