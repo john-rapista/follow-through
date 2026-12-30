@@ -1,5 +1,5 @@
 'use strict';
-window.FTV=41;
+window.FTV=42;
 /* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
 window.Family=(()=>{
   const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -19,11 +19,20 @@ window.Family=(()=>{
   const GK='followthrough.glance',day=()=>new Date().toDateString();
   const glances=()=>{try{return JSON.parse(LS(GK))||{}}catch(e){return{}}};
   const drop=document.createElement('div');drop.id='drop';drop.hidden=true;document.body.append(drop);let shut;
+  /* Opening the name carries the Janus symbol from the corner to beside its name, and closing carries it back. A copy makes the trip while both real ones hide, and turning back midway starts from where it is. */
+  let fly=null;const land=()=>{if(fly){fly.remove();fly=null}bar.classList.remove('away');drop.classList.remove('away')};
+  const CK='followthrough.carry';
+  const carry=(v,at)=>{const a=left.querySelector('.jn svg'),b=drop.querySelector('.jn svg');if(!a||!(b||at)||!a.animate||matchMedia('(prefers-reduced-motion:reduce)').matches)return land();
+    const from=at||(fly||(v?a:b)).getBoundingClientRect(),to=(v?b:a).getBoundingClientRect();if(!from.width||!to.width)return land();land();
+    const f=fly=document.createElement('div');f.className='jfly';f.setAttribute('aria-hidden','true');f.style.cssText=`left:${to.left}px;top:${to.top}px;width:${to.width}px;height:${to.height}px`;f.innerHTML=a.outerHTML;document.body.append(f);bar.classList.add('away');drop.classList.add('away');
+    f.animate([{transform:`translate(${from.left-to.left}px,${from.top-to.top}px) scale(${from.width/to.width})`},{transform:'none'}],{duration:v?420:360,easing:'cubic-bezier(.4,0,.1,1)',fill:'both'}).finished.then(()=>{if(fly===f)land()},()=>{})};
+  /* after choosing another app, the trip back is finished on the new page */
+  document.addEventListener('DOMContentLoaded',()=>{let q=null;try{q=JSON.parse(sessionStorage.getItem(CK));sessionStorage.removeItem(CK)}catch(e){}if(q&&!document.hidden)carry(false,q)});
   const show=v=>{clearTimeout(shut);ttl.setAttribute('aria-expanded',v);
-    if(v){drop.className='';drop.innerHTML=`<div class="tray"><button type="button" class="cur" data-fam="menu" aria-label="Close">${janus}<b>Janus</b>${chev}</button><div class="trio">${Object.keys(NAMES).map(k=>k===app?`<button type="button" data-fam="menu" aria-current="true"><i>${svg(I[k])}</i>${NAMES[k]}</button>`:`<a href="${URLS[k]}"><i>${svg(I[k])}</i>${NAMES[k]}</a>`).join('')}</div></div>`;drop.hidden=false}
-    else if(!drop.hidden){drop.className='bye';shut=setTimeout(()=>drop.hidden=true,235)}};
-  drop.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();a.classList.add('go');const h=a.getAttribute('href');return setTimeout(()=>F.visit(h),110)}if(e.target===drop)show(false)});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drop.hidden)show(false)});addEventListener('pageshow',()=>{drop.hidden=true;ttl.setAttribute('aria-expanded','false')});
+    if(v){drop.className='';drop.innerHTML=`<div class="tray"><button type="button" class="cur" data-fam="menu" aria-label="Close">${janus}<b>Janus</b>${chev}</button><div class="trio">${Object.keys(NAMES).map(k=>k===app?`<button type="button" data-fam="menu" aria-current="true"><i>${svg(I[k])}</i>${NAMES[k]}</button>`:`<a href="${URLS[k]}"><i>${svg(I[k])}</i>${NAMES[k]}</a>`).join('')}</div></div>`;drop.hidden=false;carry(true)}
+    else if(!drop.hidden){carry(false);drop.classList.add('bye');shut=setTimeout(()=>drop.hidden=true,235)}};
+  drop.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();a.classList.add('go');const h=a.getAttribute('href');try{const q=(fly||drop.querySelector('.jn svg')).getBoundingClientRect();sessionStorage.setItem(CK,JSON.stringify({left:q.left,top:q.top,width:q.width}))}catch(x){}return setTimeout(()=>F.visit(h),110)}if(e.target===drop)show(false)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drop.hidden)show(false)});addEventListener('pageshow',e=>{if(e.persisted)land();drop.hidden=true;ttl.setAttribute('aria-expanded','false')});
   /* second-level pages: the bar turns into a back button and the page's name */
   let sub=null;const syncBar=()=>{const p=F.page?F.page():null,n=p?p.title:'';if(n===sub)return;sub=n;document.documentElement.classList.toggle('sub',!!p);left.dataset.fam=p?'back':'extra';left.setAttribute('aria-label',p?'Back':'Discover');left.innerHTML=p?svg('<path d="M15 5l-7 7 7 7"/>'):home;ttl.innerHTML=p?esc(n):mark+NAMES[app]+chev;ttl.disabled=!!p;p?ttl.removeAttribute('aria-label'):ttl.setAttribute('aria-label',NAMES[app]+'. Switch app')};
   const F={bar,on:{},
@@ -46,7 +55,7 @@ window.Family=(()=>{
   document.addEventListener('click',e=>{const b=e.target.closest('button[data-look]');if(!b)return;e.stopPropagation();setLook(b.dataset.look);document.querySelectorAll('button[data-look]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.look===b.dataset.look))},true);
   document.addEventListener('click',e=>{const b=e.target.closest('[data-fam]');if(!b)return;
     if(b.dataset.fam==='back'){const p=F.page&&F.page();if(p)p.back();return}
-    if(b.dataset.fam==='menu')return show(drop.hidden||drop.className==='bye');
+    if(b.dataset.fam==='menu')return show(drop.hidden||drop.classList.contains('bye'));
     const f=F.on[b.dataset.fam];if(f)f()});
   /* no pinch, double-tap or trackpad zoom */
   for(const t of['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
