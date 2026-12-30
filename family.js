@@ -1,12 +1,12 @@
 'use strict';
-window.FTV=35;
+window.FTV=36;
 /* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
 window.Family=(()=>{
   const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
   const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const app=document.documentElement.dataset.app;
   const NAMES={plan:'Habits',loaded:'Loaded',money:'Money'},URLS={plan:'./',loaded:'loaded.html',money:'money.html'};
-  const I={plan:'<path d="M12 21v-9"/><path d="M12 12c0-4.200 3-6.800 8.200-6.800 0 4.600-3 6.800-8.200 6.800z"/><path d="M12 15.500c0-3.400-2.600-5.800-7.700-5.800 0 4 2.600 5.800 7.700 5.800z"/>',loaded:'<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>',money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M7 15h3"/>'};
+  const I={plan:'<path d="M13.500 2.800L4.500 13.800h6.700l-.9 7.400 9.200-11.200h-6.900z"/>',loaded:'<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>',money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M7 15h3"/>'};
   const svg=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
   const FI={book:'<path d="M12 7c-2-1.6-5-2-8-1.6v12c3-.4 6 0 8 1.6 2-1.6 5-2 8-1.6v-12c-3-.4-6 0-8 1.6zM12 7v12"/>',flag:'<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>',loop:I.plan,bar:I.loaded,food:'<path d="M7 3v7a2 2 0 004 0V3M9 12v9M16 3c-2 2-2 7 0 9v9"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',pen:'<path d="M4 20l1-5L16 4l4 4L9 19z"/>',cart:'<path d="M4 5h2l2 10h9l2-7H7M9.5 19h.01M16 19h.01"/>',down:'<path d="M12 4v13M6 11l6 6 6-6M5 20h14"/>',card:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18"/>'};
   const bar=document.createElement('div');bar.id='fam';
