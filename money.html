@@ -202,7 +202,7 @@ const sig=n=>n.toLocaleString('en-NZ',{maximumFractionDigits:n<1?5:n<10?4:2});
 const pair=c=>{const r=conv(1,S.base,c);return !r?'No rate for '+c+' yet':r>=.1?`1 ${S.base} = ${sig(r)} ${c}`:`1 ${c} = ${sig(1/r)} ${S.base}`};
 const mainFx=()=>curUsed().find(c=>c!==S.base)||(S.base==='USD'?'NZD':'USD');
 const rateNote=()=>{const m=noRate();return m.length?`<div class="card tip"><h3>Exchange rate needed</h3><p class="mute" style="margin:6px 0 10px">No rate for ${m.join(', ')} yet, so those amounts are left out of your totals.</p><button id="fxNow">Get rates now</button></div>`:''};
-function setBase(v){const f=conv(1,S.base,v),c=x=>rnd((+x||0)*f,v);commit('Main currency is now '+v,()=>{S.income=c(S.income);S.cats.forEach(k=>{k.amt=c(k.amt)});S.base=v})}
+function setBase(v){const f=conv(1,S.base,v),c=x=>rnd((+x||0)*f,v);commit('Main currency is now '+v,()=>{S.income=c(S.income);S.cats.forEach(k=>{k.amt=c(k.amt)});S.base=v;if(S.plan){const P=S.plan;['amt','extra','saved'].forEach(k=>{P[k]=c(P[k])});for(const k in P.usual||{})P.usual[k]=c(P.usual[k]);if(P.big)P.big.amt=c(P.big.amt);P.kept=(P.kept||[]).map(q=>[q[0],c(q[1])])}})}
 /* loans can be viewed in another currency; the loan itself stays in its own */
 const lv=d=>S.loanView&&hasRate(d.cur,S.loanView)?S.loanView:d.cur;
 const lm=(a,d)=>fmt(conv(a,d.cur,lv(d)),lv(d));
@@ -291,7 +291,7 @@ let tt;function toast(m,u){$('toastTxt').textContent=m;$('toastUndo').style.disp
 $('toastUndo').onclick=()=>{$('toast').style.display='none';undoLast()};
 
 /* ---------- shared bits ---------- */
-function dueRow(d){const n=nextDue(d),cls=n.paid?'p-ok':n.days<=3?'p-due':'p-soon',lab=n.paid?'Paid':n.days===0?'Due today':'In '+n.days+' day'+(n.days===1?'':'s');
+function dueRow(d){const n=nextDue(d),hd=d.id===planHold();if(hd){n.paid=true;n.hold=1}const cls=n.paid?'p-ok':n.days<=3?'p-due':'p-soon',lab=n.hold?'Quarterly':n.paid?'Paid':n.days===0?'Due today':'In '+n.days+' day'+(n.days===1?'':'s');
  return `<div class="row" style="flex-wrap:wrap"><div class="who tap" data-loan="${esc(d.id)}"><span class="ico" style="${grad(colOf(d))}">${esc(d.name.charAt(0))}</span><div><b>${esc(d.name)}</b><div class="mute num">${lm(d.pay,d)} · ${dS(ymd(n.date))}</div></div></div><span class="pill ${cls}" style="margin-left:auto">${lab}</span>${n.paid?'':`<div class="duebtns"><button data-pay="${esc(d.id)}">Different amount</button><button class="ok" data-paid="${esc(d.id)}">Paid ✓</button></div>`}</div>`}
 function entryRow(l){const out=l.kind==='income';return `<div class="row tap" data-edit="${esc(l.id)}" role="button" tabindex="0"><div><b>${esc(entryName(l))}</b><div class="mute">${dL(l.date)}${l.kind!=='transfer'&&accName(l.acc)?' · '+esc(accName(l.acc)):''}${l.cnt>1?' · '+l.cnt+' payments':''}${l.kind==='debt'&&l.pre?' · already in balance':''}${l.la!=null&&l.cur!==aim(l)?' · '+fmt(l.la,aim(l)):''}${l.note&&l.kind!=='income'?' · '+esc(l.note):''}</div></div><span class="num" style="color:${out?'var(--green)':'inherit'}">${out?'+':''}${fmt(l.amt,l.cur)}</span></div>`}
 function entryList(rows,empty){if(!rows.length)return `<p class="mute" style="margin:6px 0">${empty}</p>`;let h='',cur='';
@@ -311,18 +311,82 @@ async function shareFile(name,text,type){const f=new File([text],name,{type});
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return true}
 const saveBackup=async()=>{if(await shareFile('Money backup '+ymd(today())+'.txt',backupText(),'text/plain')){backedUp();toast('Backup saved')}};
 
+
+/* ---------- payday plan: splits a set amount each payday across the loans, using due dates ---------- */
+const PEV={Fortnightly:14,Weekly:7};
+const planOn=()=>S.plan&&+S.plan.amt>0&&!!S.plan.next;
+const planHold=()=>planOn()&&S.debts.some(d=>d.id===S.plan.hold)?S.plan.hold:'';
+const up10=n=>Math.ceil((n-.005)/10)*10;
+function dueOn(d,t){let x;if(freq(d)==='Monthly'){x=dueDate(t.getFullYear(),t.getMonth(),+d.due||1);return x<t?dueDate(t.getFullYear(),t.getMonth()+1,+d.due||1):x}
+ const st=freq(d)==='Weekly'?7:14;x=pd(d.next||ymd(t));while(x<t)x=addD(x,st);while(addD(x,-st)>=t)x=addD(x,-st);return x}
+const dueBefore=(d,x)=>freq(d)==='Monthly'?dueDate(x.getFullYear(),x.getMonth()-1,+d.due||1):addD(x,freq(d)==='Weekly'?-7:-14);
+function quarterEnd(d,t){let x=dueOn(d,t);for(let i=0;i<60&&(x.getMonth()+1)%3;i++)x=nextAfter(d,x);return x}
+function planRun(){const P=S.plan,B=S.base,st=PEV[P.every]||14,hold=planHold(),rows=[],done={};let short=null;
+ const L=S.debts.filter(d=>bal(d)>.005&&+d.pay>0&&hasRate(d.cur,B)).map(d=>{const min=conv(d.pay,d.cur,B),o={d,id:d.id,h:d.id===hold,min,use:Math.max(+(P.usual||{})[d.id]||0,min>(+(P.usual||{})[d.id]||0)?up10(min):0),b:conv(bal(d),d.cur,B),cr:{}};if(o.h)o.b=Math.max(0,o.b-(+P.saved||0));return o});
+ let t=pd(P.next),saved=+P.saved||0;
+ L.forEach(o=>{const x=dueOn(o.d,today()),a=dueBefore(o.d,x),k=ymd(x);o.cr[k]=S.log.filter(l=>l.kind==='debt'&&l.ref===o.id&&!l.sent&&pd(l.date)>a&&pd(l.date)<=x).reduce((n,l)=>n+conv(inCur(l,o.d.cur),o.d.cur,B),0)+(o.h?(P.kept||[]).filter(q=>pd(q[0])>a&&pd(q[0])<=x).reduce((n,q)=>n+q[1],0):0);
+  o.first=ymd(dueOn(o.d,t))});
+ for(let k=0;k<400&&L.some(o=>o.b>.005);k++){
+  const cash=+P.amt+(k?0:+P.extra||0),J=[0,1,2,3,4,5].map(j=>({t:addD(t,j*st),c:j?+P.amt:cash})),end=J[5].t,Q=[];
+  if(k)L.forEach(o=>{if(o.b>0&&+o.d.rate)o.b*=1+o.d.rate/100*st/365});
+  L.forEach(o=>{let left=o.b;for(let x=dueOn(o.d,t),i=0;x<=end&&left>.005&&i<40;x=nextAfter(o.d,x),i++){const K=ymd(x),c=o.cr[K]||0,big=P.big&&P.big.id===o.id&&K===o.first?+P.big.amt||0:0,rq=Math.max(big,o.min);let n=rq-c>.5?(big?rq-c:o.use):0;n=Math.min(n,left);left-=Math.max(n,0);if(n>0)Q.push({o,x,n,K,big})}});
+  const now=new Map();const give=(q,j,a)=>{J[j].c-=a;if(!j)now.set(q.o,(now.get(q.o)||0)+a)};
+  Q.sort((a,b)=>b.x-a.x).forEach(q=>{let j=-1;for(let i=0;i<6&&!q.big;i++)if(J[i].t<=q.x&&J[i].c>=q.n-.005)j=i;if(j>=0)return give(q,j,q.n);
+   let n=q.n;for(let i=5;i>=0&&n>.005;i--)if(J[i].t<=q.x&&J[i].c>.005){const a=Math.min(n,J[i].c);give(q,i,a);n-=a}
+   if(n>.005&&!short)short={d:q.o.d,date:q.K,amt:n}});
+  let c=J[0].c;const paid=L.map(o=>{const a=Math.min(o.b,now.get(o)||0);c+=(now.get(o)||0)-a;return{o,a}});
+  [...paid].sort((a,b)=>(a.o.b-a.a)-(b.o.b-b.a)).forEach(q=>{const a=Math.min(Math.max(0,c),q.o.b-q.a);q.a+=a;c-=a});
+  const row={date:ymd(t),pays:[],send:null};
+  paid.forEach(({o,a})=>{a=Math.round(a*100)/100;if(a<.01)return;const K=ymd(dueOn(o.d,t));o.cr[K]=(o.cr[K]||0)+a;o.b=Math.max(0,o.b-a);if(o.b<.01)o.b=0;const e={id:o.id,name:o.d.name,amt:a,last:!o.b,hold:o.h};row.pays.push(e);if(o.h)saved+=a;if(!o.b)done[o.id]=row.date});
+  const h=L.find(o=>o.h);if(h&&saved>.005){const q=quarterEnd(h.d,t);if(!h.b)row.send={name:h.d.name,amt:saved,by:row.date};else if(addD(t,st)>q)row.send={name:h.d.name,amt:saved,by:ymd(q)};if(row.send)saved=0}
+  row.left=L.reduce((n,o)=>n+o.b,0);if(row.pays.length)rows.push(row);t=addD(t,st)}
+ return{rows,done,short,end:rows.length&&!L.some(o=>o.b>.005)?rows[rows.length-1].date:null}}
+const planLine=x=>`<div class="sb" style="padding:5px 0"><span>${esc(x.name)}${x.hold?' <span class="mute">set aside</span>':''}${x.last?' <span class="mute">last one</span>':''}</span><b class="num">${fmt(x.amt,S.base)}</b></div>`;
+function planCard(){if(!S.debts.length)return '';
+ if(!planOn())return `<button class="addrow" data-sheet="plansetup">Plan my loan payments by payday</button>`;
+ const R=planRun(),r=R.rows[0];if(!r)return '';const n=Math.round((pd(r.date)-today())/864e5),hd=S.debts.find(d=>d.id===planHold()),sv=+S.plan.saved||0;
+ return `<h2>Next payday</h2><div class="card"><div class="sb"><b>${dL(r.date)}</b><span class="pill ${n<=0?'p-due':n<=3?'p-soon':'p-ok'}">${n<0?'Not ticked off':n===0?'Today':n===1?'Tomorrow':'In '+n+' days'}</span></div>
+ <div style="margin:8px 0">${r.pays.map(planLine).join('')}</div>${r.send?`<p class="mute num" style="margin:4px 0 10px">Then send ${esc(r.send.name)} ${fmt(r.send.amt,S.base)} by ${dS(r.send.by)}.</p>`:''}
+ ${planShort(R)}<div class="grid2"><button data-sheet="plan">See full plan</button><button class="ok" id="planDone" ${n>1?'disabled':''}>All paid ✓</button></div>
+ ${hd&&sv>0?`<div class="sb" style="margin-top:14px"><span>Set aside for ${esc(hd.name)}<br><b class="num">${fmt(sv,S.base)}</b></span><button id="planSent">Sent ✓</button></div>`:''}</div>`}
+const planShort=R=>R.short?`<p style="color:var(--red);margin:4px 0 10px" role="alert">${fmt(R.short.amt,S.base)} short for ${esc(R.short.d.name)}, due ${dS(R.short.date)}.</p>`:'';
+function planSheet(){if(!planOn())return planSetup();const R=planRun(),rows=showAll?R.rows:R.rows.slice(0,8),Y=s=>s.slice(0,4)!==String(today().getFullYear())?dL(s):dS(s);
+ return ['Payday plan',`<div class="grid2" style="margin-bottom:24px"><div class="stat"><span>Each payday</span><b class="num">${fmt(S.plan.amt,S.base)}</b></div><div class="stat"><span>All paid off</span><b class="num">${R.end?mY(pd(R.end)):'Check plan'}</b></div></div>
+ ${planShort(R)}<h2>When each loan finishes</h2><div class="card">${S.debts.filter(d=>R.done[d.id]).sort((a,b)=>R.done[a.id].localeCompare(R.done[b.id])).map(d=>`<div class="row"><b>${esc(d.name)}</b><span class="num">${dL(R.done[d.id])}</span></div>`).join('')}</div>
+ <h2>Payday by payday</h2><div class="card">${rows.map(r=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="sb"><b>${Y(r.date)}</b><span class="mute num">${fmt(r.left,S.base)} left</span></div>${r.pays.map(planLine).join('')}${r.send?`<div class="mute num">Send ${esc(r.send.name)} ${fmt(r.send.amt,S.base)} by ${dS(r.send.by)}</div>`:''}</div>`).join('')}${R.rows.length>8?`<button id="schAll" style="width:100%;margin-top:10px">${showAll?'Show fewer':'Show all '+R.rows.length+' paydays'}</button>`:''}</div>
+ <p class="mute" style="font-size:13px;margin:0 2px 16px">Covers what's due first. Anything over goes to the smallest loan. It updates as you log payments and as exchange rates move, so check the exact amount before you send it.</p>
+ <button class="addrow" data-sheet="plansetup">Change the plan</button>`]}
+function planSetup(){const P=S.plan||{},c=S.base,ds=S.debts.filter(d=>bal(d)>.005&&+d.pay>0),O=[['','None'],...ds.map(d=>[d.id,d.name])],bg=P.big||{};
+ return ['Plan setup',`<form id="planForm"><div class="card"><label for="pAmt">Amount for loans each payday (${c})</label><input id="pAmt" inputmode="decimal" value="${esc(P.amt||'')}" placeholder="0">
+ <div class="grid2"><div><label for="pNext">Next payday to plan</label><input id="pNext" type="date" value="${esc(P.next||ymd(today()))}"></div><div><label for="pEv">How often</label><select id="pEv">${opt(Object.keys(PEV),P.every||'Fortnightly')}</select></div></div></div>
+ <h2>What you pay each time (${c})</h2><div class="card">${ds.map(d=>{const m=conv(d.pay,d.cur,c);return `<label for="pu${esc(d.id)}">${esc(d.name)} <span class="mute num">due ${fmt(m,c)}</span></label><input id="pu${esc(d.id)}" data-pu="${esc(d.id)}" inputmode="decimal" value="${esc((P.usual||{})[d.id]||up10(m))}">`}).join('')||none('Add a loan first.')}</div>
+ <h2>Just this next payday</h2><div class="card"><label for="pEx">Extra cash to add (${c})</label><input id="pEx" inputmode="decimal" value="${esc(P.extra||'')}" placeholder="0">
+ <div class="grid2"><div><label for="pBi">A bigger bill than usual</label><select id="pBi">${opt(O,bg.id||'')}</select></div><div><label for="pBa">That bill (${c})</label><input id="pBa" inputmode="decimal" value="${esc(bg.amt||'')}" placeholder="0"></div></div></div>
+ <h2>Pay every 3 months</h2><div class="card"><label for="pHo">Set aside each payday, send quarterly</label><select id="pHo">${opt(O,P.hold||'')}</select><p class="mute" style="font-size:13px;margin:8px 2px 0">Check the lender allows this first. Its balance only drops when you tap Sent.</p></div>
+ <button class="go" type="submit" style="width:100%">Save plan</button>${S.plan?'<button type="button" class="del" id="planOff" style="width:100%;margin-top:8px">Remove plan</button>':''}</form>`]}
+function planLog(id,amt,o){const d=S.debts.find(x=>x.id===id);if(!d)return;const b=bal(d),full=conv(b,d.cur,S.base)-amt<.02;S.log.push(stamp(Object.assign({id:uid(),kind:'debt',ref:id,amt:rnd(amt,S.base),cur:S.base,acc:'',date:ymd(today()),note:'Payday plan',ts:Date.now()},o),full&&d.cur!==S.base?b:null))}
+function planClick(b){
+ if(b.id==='planDone'){const r=planRun().rows[0];if(!r)return 1;commit('Payday paid',()=>{const P=S.plan;r.pays.forEach(x=>{if(x.hold){P.saved=rnd((+P.saved||0)+x.amt,S.base);P.kept=[...(P.kept||[]),[ymd(today()),x.amt]].slice(-12)}else planLog(x.id,x.amt)});P.next=ymd(addD(pd(r.date),PEV[P.every]||14));const f=P.big&&S.debts.find(d=>d.id===P.big.id);
+   if(f){const x=dueOn(f,pd(r.date)),got=(r.pays.find(y=>y.id===f.id)||{}).amt||0;if(pd(P.next)<=x&&P.big.amt-got>0)P.big={id:f.id,amt:P.big.amt};else P.big=null}P.extra=0});return 1}
+ if(b.id==='planSent'){commit('Sent',()=>{planLog(S.plan.hold,+S.plan.saved,{sent:1});S.plan.saved=0});return 1}
+ if(b.id==='planOff'){closeAll();commit('Plan removed',()=>{S.plan=null});return 1}}
+document.addEventListener('submit',e=>{if(e.target.id!=='planForm')return;e.preventDefault();const a=num($('pAmt').value);if(!(a>0)){$('pAmt').focus();return toast('Enter an amount')}
+ const o=S.plan||{},h=$('pHo').value;if(+o.saved>0&&h!==o.hold)return toast('Tap Sent on the money set aside first');
+ const u={};e.target.querySelectorAll('[data-pu]').forEach(i=>{const v=num(i.value);if(v>0)u[i.dataset.pu]=v});
+ commit('Plan saved',()=>{S.plan={amt:a,next:$('pNext').value||ymd(today()),every:$('pEv').value,usual:u,extra:num($('pEx').value),big:$('pBi').value&&num($('pBa').value)>0?{id:$('pBi').value,amt:num($('pBa').value)}:null,hold:h,saved:+o.saved||0,kept:o.kept||[]}});closeSheet()});
+
 /* ---------- LOANS tab ---------- */
 function renderLoans(){
  const ds=S.debts,LS=loanSum(),pct=LS.pct;
  const ends=ds.filter(d=>bal(d)>0).map(payoff);const last=ends.length&&ends.every(Boolean)?ends.sort().pop():null;
- const due=ds.filter(d=>bal(d)>0).sort((a,b)=>nextDue(a).date-nextDue(b).date);
+ const pEnd=planOn()?planRun().end:null;const due=ds.filter(d=>bal(d)>0).sort((a,b)=>nextDue(a).date-nextDue(b).date);
  $('v-loans').innerHTML=`
  <div class="hero g-blue"><div class="lab">Still owed across all loans</div><div class="big num">${fmt(LS.t,LS.c)}</div>
   ${LS.alt?`<div class="sub num">About ${fmt(conv(LS.t,LS.c,LS.alt),LS.alt)}</div>`:''}
   <button class="ratechip" id="fxChip" aria-label="Update exchange rate">${pair(mainFx())} · ${S.fxDate===ymd(today())?'today':S.fxDate?dS(S.fxDate):'not set'} <span aria-hidden="true">↻ Update</span></button>
-  <div class="hrow">${ring(pct/100,'#fff',84,'rgba(255,255,255,.25)',pct+'%','#fff')}<p>Paid off since your starting balances.${last?`<br><b>Debt-free about ${mY(pd(last))}</b> at your usual payments.`:''}</p></div></div>
+  <div class="hrow">${ring(pct/100,'#fff',84,'rgba(255,255,255,.25)',pct+'%','#fff')}<p>Paid off since your starting balances.${pEnd?`<br><b>Debt-free about ${mY(pd(pEnd))}</b> on your payday plan.`:last?`<br><b>Debt-free about ${mY(pd(last))}</b> at your usual payments.`:''}</p></div></div>
  ${S.tipsHidden||!S.debts.length?'':`<div class="card tip"><h3>How to use</h3><ol><li><b>Paid a loan?</b> Tap <b>Paid ✓</b> below.</li><li><b>Tap a loan card</b> to see its repayment schedule and payments.</li><li><b>Log spending or savings</b> with the <b>+</b> at the bottom.</li><li><b>Made a mistake?</b> Tap <b>↶ Undo</b> at the top.</li></ol><button id="tipHide" style="min-height:36px;border-radius:99px">Got it, hide this</button></div>`}
- ${rateNote()}${ds.length?viewSel():''}<h2>Payments due</h2><div class="card">${due.length?due.map(dueRow).join(''):'<p class="mute">Nothing due.</p>'}</div>
+ ${rateNote()}${planCard()}${ds.length?viewSel():''}<h2>Payments due</h2><div class="card">${due.length?due.map(dueRow).join(''):'<p class="mute">Nothing due.</p>'}</div>
  <h2>Your loans</h2><div class="lcards">${ds.map(d=>{const b=bal(d),p=orig(d)?Math.max(0,Math.round((1-b/orig(d))*100)):0,po=payoff(d);
   return `<div class="lcard" style="${grad(colOf(d))}" data-loan="${esc(d.id)}" role="button" tabindex="0" aria-label="${esc(d.name)} details"><div class="t"><b style="font-size:18px">${esc(d.name)}</b><span class="pill">${b>0?(po?'Done '+mY(pd(po)):'Check payment'):'Cleared'}</span></div>
   <div class="v num">${lm(b,d)}</div><div class="s num">${lm(d.pay,d)} ${per(d)} · ${p}% paid</div><div class="bar"><i style="width:${p}%"></i></div></div>`}).join('')}</div>
@@ -430,8 +494,8 @@ function trend(){const D=[-5,-4,-3,-2,-1,0].map(o=>{const r=fnRange(o),F=S.log.f
  <p class="mute num" style="margin:6px 0 0;white-space:normal">${dS(b.r.s)} – ${dS(b.r.e)}: in <b style="color:var(--ink)">${fmt0(b.i,S.base)}</b>, out <b style="color:var(--ink)">${fmt0(b.o,S.base)}</b></p>`}
 
 /* ---------- upcoming ---------- */
-function upcoming(){const t=today(),A=[];
- S.debts.forEach(d=>{if(bal(d)<=0||!(+d.pay>0))return;const n=nextDue(d),x=n.paid?nextAfter(d,n.date):n.date;A.push({k:'loan',id:d.id,n:d.name,date:ymd(x),amt:lm(d.pay,d),ico:'💳'})});
+function upcoming(){const t=today(),A=[],hd=planHold();
+ S.debts.forEach(d=>{if(d.id===hd||bal(d)<=0||!(+d.pay>0))return;const n=nextDue(d),x=n.paid?nextAfter(d,n.date):n.date;A.push({k:'loan',id:d.id,n:d.name,date:ymd(x),amt:lm(d.pay,d),ico:'💳'})});
  S.rules.forEach(r=>{if(r.next)A.push({k:'rule',id:r.id,n:entryName(r),date:r.next,amt:(r.kind==='income'?'+':'')+fmt(r.amt,r.cur),auto:r.auto,ico:r.kind==='spend'?(S.cats.find(c=>c.id===r.ref)||{}).icon||'🧾':r.kind==='income'?'💵':'🎯'})});
  return A.map(a=>Object.assign(a,{days:Math.round((pd(a.date)-t)/864e5)})).sort((a,b)=>a.date.localeCompare(b.date))}
 function upRow(u){const cls=u.days<=0?'p-due':u.days<=3?'p-soon':'p-ok',lab=u.days<0?'Overdue':u.days===0?'Today':u.days===1?'Tomorrow':'In '+u.days+' days',act=!u.auto&&u.days<=7;
@@ -515,7 +579,7 @@ function catSheet(id){const c=S.cats.find(x=>x.id===id);if(!c&&id!=='other')retu
  return [c?c.name:'Other',`<div class="grid2" style="margin-bottom:24px"><div class="stat"><span>Spent ${dS(r.s)}–${dS(r.e)}</span><b class="num" style="${s>p&&c?'color:var(--red)':''}">${fmt0(s,S.base)}</b></div><div class="stat"><span>Budget</span><b class="num">${c?fmt0(p,S.base):'–'}</b></div></div>
  ${c?`<div class="grid2" style="margin-bottom:24px"><button data-catedit="${esc(id)}">Edit category</button><button class="ok" data-spendin="${esc(id)}">Add spending</button></div>`:''}
  <h2>${pLabel(fOff)}</h2><div class="card">${entryList(F,'Nothing spent here in this '+pw()+'.')}</div><h2>Earlier</h2><div class="card">${entryList(all.filter(l=>l.date<r.s).slice(0,60),'Nothing earlier.')}</div>`]}
-const SHEETS={menu:menuSheet,import:()=>importSheet(),bank:()=>bankSheet(),reports:reportSheet,accounts:accountsSheet,rules:rulesSheet,widgets:widgetSheet,budget:budgetSheet,setup:setupSheet,settings:()=>settingsSheet()};
+const SHEETS={menu:menuSheet,plan:()=>planSheet(),plansetup:()=>planSetup(),import:()=>importSheet(),bank:()=>bankSheet(),reports:reportSheet,accounts:accountsSheet,rules:rulesSheet,widgets:widgetSheet,budget:budgetSheet,setup:setupSheet,settings:()=>settingsSheet()};
 function csv(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',K={debt:'Loan',spend:'Spending',save:'Savings',income:'Income',transfer:'Transfer'};
  return '\ufeff'+[['Date','Type','Item','Account','Amount','Currency',S.base+' value','Note'],...sortD(S.log).map(l=>[l.date,K[l.kind],entryName(l),l.kind==='transfer'?'':accName(l.acc),l.amt,l.cur,val(l).toFixed(2),l.note])].map(r=>r.map(q).join(',')).join('\r\n')}
 
@@ -641,7 +705,7 @@ function bankClick(b){const D=b.dataset;if(D.bankget){bankFetch(D.bankget);retur
  if(b.id==='bankOff'){if(!bankOffArm){bankOffArm=true;topSheet();return 1}bankOffArm=false;BNK={};bankAccs=null;bankErr='';try{localStorage.removeItem(BKEY)}catch(e){}topSheet();toast('Disconnected on this phone');return 1}}
 
 /* new buttons: returns true when handled */
-function extraClick(b){if(bankClick(b))return 1;const D=b.dataset,mv=(A,i,j)=>{if(i<0||j<0||j>=A.length)return;[A[i],A[j]]=[A[j],A[i]]},wi=t=>S.widgets.findIndex(w=>w.t===t);
+function extraClick(b){if(bankClick(b)||planClick(b))return 1;const D=b.dataset,mv=(A,i,j)=>{if(i<0||j<0||j>=A.length)return;[A[i],A[j]]=[A[j],A[i]]},wi=t=>S.widgets.findIndex(w=>w.t===t);
  const add=(key,obj,fn,msg)=>{commit(msg,()=>S[key].push(obj));openSheet(()=>fn(obj.id));setTimeout(()=>{const i=document.querySelector('#sBody [data-f=name]');if(i){i.focus();i.select()}},320)};
  if(D.past){openLog({kind:'debt',ref:D.past,past:true});return 1}
  if(D.q){openLog({kind:D.q});return 1}
