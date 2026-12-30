@@ -1,5 +1,5 @@
 /* One offline helper for all three apps. Newest version first, saved copy when offline or slow, pictures from the saved copy. */
-const C='ft-suite-39',PICS='ft-suite-pics-1';
+const C='ft-suite-40',PICS='ft-suite-pics-1';
 const F=['./','index.html','app.css','core.js','app.js','ideas.js','family.css','family.js','motion.js','sync.js','discover.js','look.js','lock.js','remind.js','badge-96.png','text.woff2','loaded.html','library.js','foods.js','howto.json','money.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','t0.webp','t1.webp','t2.webp','t3.webp','t4.webp'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('ft-suite-')&&x!==C&&x!==PICS).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
