@@ -27,11 +27,14 @@ dialog#ftlock[open]:not(#x){display:flex;flex-direction:column;align-items:cente
   const ua=navigator.userAgent,DEV=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'iPad':/Android/.test(ua)?'Android':/Mac/.test(ua)?'Mac':'this device';
   const BIO={iPhone:'Face ID',iPad:'Face ID or Touch ID',Android:'fingerprint or face',Mac:'Touch ID'}[DEV]||'device unlock';
   let S,note='',work=false,able=false,ctl=null;const PK=window.PublicKeyCredential;
-  if(PK&&PK.isUserVerifyingPlatformAuthenticatorAvailable)PK.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{able=v;draw();if(S)draws()},()=>{});
+  /* the real iPhone app asks for Face ID itself and only answers yes or no */
+  const NF=window.webkit?.messageHandlers?.janusFace;
+  if(NF)NF.postMessage('can').then(v=>{able=v===true;draw();if(S)draws();auto()},()=>{});
+  else if(PK&&PK.isUserVerifyingPlatformAuthenticatorAvailable)PK.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{able=v;draw();if(S)draws()},()=>{});
   const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-  async function bioAdd(){const c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'Janus'},user:{id:rnd(16),name:'Janus lock ('+DEV+')',displayName:'Janus lock ('+DEV+')'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'discouraged',userVerification:'required'},timeout:60000}});
+  async function bioAdd(){if(NF){if(await NF.postMessage('ask')!==true)throw Error('no');const r=rd(K);r.bio='app';return wr(K,r)}const c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'Janus'},user:{id:rnd(16),name:'Janus lock ('+DEV+')',displayName:'Janus lock ('+DEV+')'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'discouraged',userVerification:'required'},timeout:60000}});
     const r=rd(K);r.bio=b64(c.rawId);wr(K,r)}
-  async function bioAsk(){const r=rd(K);if(!r||!r.bio)return false;if(ctl)ctl.abort();const me=ctl=new AbortController(),ch=rnd(32);
+  async function bioAsk(){const r=rd(K);if(!r||!r.bio)return false;if(NF){try{return await NF.postMessage('ask')===true}catch(e){return false}}if(ctl)ctl.abort();const me=ctl=new AbortController(),ch=rnd(32);
     try{const c=await navigator.credentials.get({signal:me.signal,publicKey:{challenge:ch,allowCredentials:[{type:'public-key',id:un(r.bio),transports:['internal']}],userVerification:'required',timeout:60000}});
       const d=JSON.parse(new TextDecoder().decode(c.response.clientDataJSON)),f=new Uint8Array(c.response.authenticatorData)[32];
       return b64(c.rawId)===r.bio&&d.type==='webauthn.get'&&d.challenge.replace(/-/g,'+').replace(/_/g,'/')===b64(ch).replace(/=+$/,'')&&!!(f&4)}
