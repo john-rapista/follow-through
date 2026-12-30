@@ -1,5 +1,5 @@
 'use strict';
-window.FTV=37;
+window.FTV=38;
 /* Shared by all three apps: the top bar, the three numbers and the tab bubble. */
 window.Family=(()=>{
   const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -13,12 +13,14 @@ window.Family=(()=>{
   bar.innerHTML=`<button data-fam="extra" aria-label="Discover">${svg('<circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z"/>')}</button><button class="ttl" data-fam="menu" aria-haspopup="true" aria-expanded="false"></button><button data-fam="more" aria-label="${app==='money'?'Menu':'Settings'}">${svg('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`;
   const left=bar.querySelector('[data-fam=extra]'),compass=left.innerHTML,ttl=bar.querySelector('.ttl'),chev=svg('<path d="M5 9l7 7 7-7"/>');
   const mark='<span class="mk" aria-hidden="true">'+svg(I[app])+'</span>';
+  /* Janus: the moon half looks back at the day behind, the green half looks ahead to new growth. An identity, so the two colours never change with light or dark. */
+  const janus='<span class="mk jn" aria-hidden="true"><svg viewBox="0 0 100 100"><path fill="#3a72ee" d="M46 6A33 33 0 0 0 46 72A52 52 0 0 1 46 6Z"/><path fill="#13936b" d="M54 28A33 33 0 0 1 54 94Z"/></svg></span>';
   /* The name pulls down a curtain with the three apps as circles, like the day circles */
   const GK='followthrough.glance',day=()=>new Date().toDateString();
   const glances=()=>{try{return JSON.parse(LS(GK))||{}}catch(e){return{}}};
   const drop=document.createElement('div');drop.id='drop';drop.hidden=true;document.body.append(drop);let shut;
   const show=v=>{clearTimeout(shut);ttl.setAttribute('aria-expanded',v);
-    if(v){drop.className='';drop.innerHTML=`<div class="tray"><button type="button" class="cur" data-fam="menu" aria-label="Close">${mark}<b>${NAMES[app]}</b>${chev}</button><div class="trio">${Object.keys(NAMES).map(k=>k===app?`<button type="button" data-fam="menu" aria-current="true"><i>${svg(I[k])}</i>${NAMES[k]}</button>`:`<a href="${URLS[k]}"><i>${svg(I[k])}</i>${NAMES[k]}</a>`).join('')}</div></div>`;drop.hidden=false}
+    if(v){drop.className='';drop.innerHTML=`<div class="tray"><button type="button" class="cur" data-fam="menu" aria-label="Close">${janus}<b>Janus</b>${chev}</button><div class="trio">${Object.keys(NAMES).map(k=>k===app?`<button type="button" data-fam="menu" aria-current="true"><i>${svg(I[k])}</i>${NAMES[k]}</button>`:`<a href="${URLS[k]}"><i>${svg(I[k])}</i>${NAMES[k]}</a>`).join('')}</div></div>`;drop.hidden=false}
     else if(!drop.hidden){drop.className='bye';shut=setTimeout(()=>drop.hidden=true,235)}};
   drop.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();a.classList.add('go');const h=a.getAttribute('href');return setTimeout(()=>F.visit(h),110)}if(e.target===drop)show(false)});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drop.hidden)show(false)});addEventListener('pageshow',()=>{drop.hidden=true;ttl.setAttribute('aria-expanded','false')});

@@ -1,4 +1,4 @@
-# Follow Through
+# Janus
 
 One personal app with three parts:
 

@@ -214,7 +214,7 @@ ${phases().filter(p=>p.to>=today()).map(p=>`<label>${esc(p.name)} <span class="s
 const time=()=>new Date().toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});
 function bring(t){
   try{const j=JSON.parse(t);if(j.app!=='follow-through'||typeof j.data!=='object')throw 0;kv=merge(kv,j.data);persist();onChange();pullLinks();if(S.open)close();render();scrollTo(0,0);toast('Plan loaded');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
-  catch(e){if(S.open&&S.querySelector('[name=txt]'))err('That is not a Follow Through plan. Copy the whole file and try again.');else toast('That file is not a Follow Through plan')}
+  catch(e){if(S.open&&S.querySelector('[name=txt]'))err('That is not a plan file. Copy the whole file and try again.');else toast('That file is not a Follow Through plan')}
 }
 onChange=()=>Sync.touch();
 Sync.widget=()=>habits().length?JSON.stringify(widgetData()):'{}';

@@ -29,7 +29,7 @@ dialog#ftlock[open]:not(#x){display:flex;flex-direction:column;align-items:cente
   let S,note='',work=false,able=false,ctl=null;const PK=window.PublicKeyCredential;
   if(PK&&PK.isUserVerifyingPlatformAuthenticatorAvailable)PK.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{able=v;draw();if(S)draws()},()=>{});
   const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-  async function bioAdd(){const c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'Follow Through'},user:{id:rnd(16),name:'Follow Through lock ('+DEV+')',displayName:'Follow Through lock ('+DEV+')'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'discouraged',userVerification:'required'},timeout:60000}});
+  async function bioAdd(){const c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'Janus'},user:{id:rnd(16),name:'Janus lock ('+DEV+')',displayName:'Janus lock ('+DEV+')'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'discouraged',userVerification:'required'},timeout:60000}});
     const r=rd(K);r.bio=b64(c.rawId);wr(K,r)}
   async function bioAsk(){const r=rd(K);if(!r||!r.bio)return false;if(ctl)ctl.abort();const me=ctl=new AbortController(),ch=rnd(32);
     try{const c=await navigator.credentials.get({signal:me.signal,publicKey:{challenge:ch,allowCredentials:[{type:'public-key',id:un(r.bio),transports:['internal']}],userVerification:'required',timeout:60000}});
