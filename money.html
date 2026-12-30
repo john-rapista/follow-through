@@ -151,6 +151,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:non
  </form></div></div>
 <div class="cover" id="cover"></div>
 <div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lkT"><h2 id="lkT" aria-live="polite"></h2><div class="dots" id="lkD" role="img"></div><div class="keys" id="lkP"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><span></span><button data-k="0">0</button><button data-k="del" aria-label="Delete">⌫</button></div><button class="lnk" id="lkX"></button><p class="mute" id="lkM" style="margin:0;text-align:center;max-width:300px"></p></div>
+<input type="file" id="planFile" accept=".csv,.txt,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel" hidden aria-label="Plan file">
 <input type="file" id="csvFile" accept=".csv,.txt,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel" hidden aria-label="Bank file">
 <input type="file" id="bkFile" accept=".txt,.json,text/plain,application/json" hidden aria-label="Backup file">
 <div class="toast" id="toast" role="status"><span id="toastTxt"></span><button id="toastUndo">Undo</button></div>
@@ -202,7 +203,7 @@ const sig=n=>n.toLocaleString('en-NZ',{maximumFractionDigits:n<1?5:n<10?4:2});
 const pair=c=>{const r=conv(1,S.base,c);return !r?'No rate for '+c+' yet':r>=.1?`1 ${S.base} = ${sig(r)} ${c}`:`1 ${c} = ${sig(1/r)} ${S.base}`};
 const mainFx=()=>curUsed().find(c=>c!==S.base)||(S.base==='USD'?'NZD':'USD');
 const rateNote=()=>{const m=noRate();return m.length?`<div class="card tip"><h3>Exchange rate needed</h3><p class="mute" style="margin:6px 0 10px">No rate for ${m.join(', ')} yet, so those amounts are left out of your totals.</p><button id="fxNow">Get rates now</button></div>`:''};
-function setBase(v){const f=conv(1,S.base,v),c=x=>rnd((+x||0)*f,v);commit('Main currency is now '+v,()=>{S.income=c(S.income);S.cats.forEach(k=>{k.amt=c(k.amt)});S.base=v;if(S.plan){const P=S.plan;['amt','extra','saved'].forEach(k=>{P[k]=c(P[k])});for(const k in P.usual||{})P.usual[k]=c(P.usual[k]);if(P.big)P.big.amt=c(P.big.amt);P.kept=(P.kept||[]).map(q=>[q[0],c(q[1])])}})}
+function setBase(v){const f=conv(1,S.base,v),c=x=>rnd((+x||0)*f,v);commit('Main currency is now '+v,()=>{S.income=c(S.income);S.cats.forEach(k=>{k.amt=c(k.amt)});S.base=v;if(S.plan){const P=S.plan;['amt','extra','saved'].forEach(k=>{P[k]=c(P[k])});for(const k in P.usual||{})P.usual[k]=c(P.usual[k]);if(P.big)P.big.amt=c(P.big.amt);P.kept=(P.kept||[]).map(q=>[q[0],c(q[1])]);for(const d in P.fixed||{})for(const k in P.fixed[d])P.fixed[d][k]=c(P.fixed[d][k])}})}
 /* loans can be viewed in another currency; the loan itself stays in its own */
 const lv=d=>S.loanView&&hasRate(d.cur,S.loanView)?S.loanView:d.cur;
 const lm=(a,d)=>fmt(conv(a,d.cur,lv(d)),lv(d));
@@ -329,11 +330,16 @@ function planRun(){const P=S.plan,B=S.base,st=PEV[P.every]||14,hold=planHold(),r
  for(let k=0;k<400&&L.some(o=>o.b>.005);k++){
   const cash=+P.amt+(k?0:+P.extra||0),J=[0,1,2,3,4,5].map(j=>({t:addD(t,j*st),c:j?+P.amt:cash})),end=J[5].t,Q=[];
   if(k)L.forEach(o=>{if(o.b>0&&+o.d.rate)o.b*=1+o.d.rate/100*st/365});
-  L.forEach(o=>{let left=o.b;for(let x=dueOn(o.d,t),i=0;x<=end&&left>.005&&i<40;x=nextAfter(o.d,x),i++){const K=ymd(x),c=o.cr[K]||0,big=P.big&&P.big.id===o.id&&K===o.first?+P.big.amt||0:0,rq=Math.max(big,o.min);let n=rq-c>.5?(big?rq-c:o.use):0;n=Math.min(n,left);left-=Math.max(n,0);if(n>0)Q.push({o,x,n,K,big})}});
-  const now=new Map();const give=(q,j,a)=>{J[j].c-=a;if(!j)now.set(q.o,(now.get(q.o)||0)+a)};
-  Q.sort((a,b)=>b.x-a.x).forEach(q=>{let j=-1;for(let i=0;i<6&&!q.big;i++)if(J[i].t<=q.x&&J[i].c>=q.n-.005)j=i;if(j>=0)return give(q,j,q.n);
-   let n=q.n;for(let i=5;i>=0&&n>.005;i--)if(J[i].t<=q.x&&J[i].c>.005){const a=Math.min(n,J[i].c);give(q,i,a);n-=a}
-   if(n>.005&&!short)short={d:q.o.d,date:q.K,amt:n}});
+  let now,lack=null;
+  for(const[m,cutup]of[['use'],['ten'],['use',1],['ten',1],['min',1]]){J.forEach((j,i)=>{j.c=i?+P.amt:cash});now=new Map();lack=null;Q.length=0;
+   L.forEach(o=>{const us=m==='use'?o.use:m==='ten'?Math.min(o.use,up10(o.min)):o.min;let left=o.b;for(let x=dueOn(o.d,t),i=0;x<=end&&left>.005&&i<40;x=nextAfter(o.d,x),i++){const K=ymd(x),c=o.cr[K]||0,big=P.big&&P.big.id===o.id&&K===o.first?+P.big.amt||0:0,rq=Math.max(big,o.min);let n=rq-c>.5?(big?rq-c:Math.max(rq,us)-c):0;n=Math.min(n,left);left-=Math.max(n,0);if(n>0)Q.push({o,x,n,K,big})}});
+   const give=(q,j,a)=>{J[j].c-=a;if(!j)now.set(q.o,(now.get(q.o)||0)+a)};
+   Q.sort((a,b)=>b.x-a.x).forEach(q=>{let j=-1;for(let i=0;i<6&&!q.big&&!cutup;i++)if(J[i].t<=q.x&&J[i].c>=q.n-.005)j=i;if(j>=0)return give(q,j,q.n);
+    let n=q.n;for(let i=5;i>=0&&n>.005;i--)if(J[i].t<=q.x&&J[i].c>.005){const a=Math.min(n,J[i].c);give(q,i,a);n-=a}
+    if(n>.005&&(!lack||q.K<lack.date))lack={d:q.o.d,date:q.K,amt:n}});
+   if(!lack)break}
+  const fix=(P.fixed||{})[ymd(t)];if(fix){now=new Map();let sum=0;L.forEach(o=>{const a=+fix[o.id]||0;if(a)now.set(o,a)});for(const k in fix)sum+=+fix[k]||0;J[0].c=sum-[...now.values()].reduce((n,a)=>n+a,0)}
+  else if(lack&&!short)short=lack;
   let c=J[0].c;const paid=L.map(o=>{const a=Math.min(o.b,now.get(o)||0);c+=(now.get(o)||0)-a;return{o,a}});
   [...paid].sort((a,b)=>(a.o.b-a.a)-(b.o.b-b.a)).forEach(q=>{const a=Math.min(Math.max(0,c),q.o.b-q.a);q.a+=a;c-=a});
   const row={date:ymd(t),pays:[],send:null};
@@ -355,9 +361,9 @@ function planSheet(){if(!planOn())return planSetup();const R=planRun(),rows=show
  ${planShort(R)}<h2>When each loan finishes</h2><div class="card">${S.debts.filter(d=>R.done[d.id]).sort((a,b)=>R.done[a.id].localeCompare(R.done[b.id])).map(d=>`<div class="row"><b>${esc(d.name)}</b><span class="num">${dL(R.done[d.id])}</span></div>`).join('')}</div>
  <h2>Payday by payday</h2><div class="card">${rows.map(r=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="sb"><b>${Y(r.date)}</b><span class="mute num">${fmt(r.left,S.base)} left</span></div>${r.pays.map(planLine).join('')}${r.send?`<div class="mute num">Send ${esc(r.send.name)} ${fmt(r.send.amt,S.base)} by ${dS(r.send.by)}</div>`:''}</div>`).join('')}${R.rows.length>8?`<button id="schAll" style="width:100%;margin-top:10px">${showAll?'Show fewer':'Show all '+R.rows.length+' paydays'}</button>`:''}</div>
  <p class="mute" style="font-size:13px;margin:0 2px 16px">Covers what's due first. Anything over goes to the smallest loan. It updates as you log payments and as exchange rates move, so check the exact amount before you send it.</p>
- <button class="addrow" data-sheet="plansetup">Change the plan</button>`]}
+ <button class="addrow" data-sheet="plansetup">Change the plan</button><button class="addrow" id="planCsv">Save plan as CSV</button>`]}
 function planSetup(){const P=S.plan||{},c=S.base,ds=S.debts.filter(d=>bal(d)>.005&&+d.pay>0),O=[['','None'],...ds.map(d=>[d.id,d.name])],bg=P.big||{};
- return ['Plan setup',`<form id="planForm"><div class="card"><label for="pAmt">Amount for loans each payday (${c})</label><input id="pAmt" inputmode="decimal" value="${esc(P.amt||'')}" placeholder="0">
+ return ['Plan setup',`<button class="addrow" id="planImp">Import plan from CSV</button>${P.fixed?'<p class="mute" style="margin:0 2px 16px">You are using an imported schedule. Saving below replaces it.</p>':''}<form id="planForm"><div class="card"><label for="pAmt">Amount for loans each payday (${c})</label><input id="pAmt" inputmode="decimal" value="${esc(P.amt||'')}" placeholder="0">
  <div class="grid2"><div><label for="pNext">Next payday to plan</label><input id="pNext" type="date" value="${esc(P.next||ymd(today()))}"></div><div><label for="pEv">How often</label><select id="pEv">${opt(Object.keys(PEV),P.every||'Fortnightly')}</select></div></div></div>
  <h2>What you pay each time (${c})</h2><div class="card">${ds.map(d=>{const m=conv(d.pay,d.cur,c);return `<label for="pu${esc(d.id)}">${esc(d.name)} <span class="mute num">due ${fmt(m,c)}</span></label><input id="pu${esc(d.id)}" data-pu="${esc(d.id)}" inputmode="decimal" value="${esc((P.usual||{})[d.id]||up10(m))}">`}).join('')||none('Add a loan first.')}</div>
  <h2>Just this next payday</h2><div class="card"><label for="pEx">Extra cash to add (${c})</label><input id="pEx" inputmode="decimal" value="${esc(P.extra||'')}" placeholder="0">
@@ -365,7 +371,22 @@ function planSetup(){const P=S.plan||{},c=S.base,ds=S.debts.filter(d=>bal(d)>.00
  <h2>Pay every 3 months</h2><div class="card"><label for="pHo">Set aside each payday, send quarterly</label><select id="pHo">${opt(O,P.hold||'')}</select><p class="mute" style="font-size:13px;margin:8px 2px 0">Check the lender allows this first. Its balance only drops when you tap Sent.</p></div>
  <button class="go" type="submit" style="width:100%">Save plan</button>${S.plan?'<button type="button" class="del" id="planOff" style="width:100%;margin-top:8px">Remove plan</button>':''}</form>`]}
 function planLog(id,amt,o){const d=S.debts.find(x=>x.id===id);if(!d)return;const b=bal(d),full=conv(b,d.cur,S.base)-amt<.02;S.log.push(stamp(Object.assign({id:uid(),kind:'debt',ref:id,amt:rnd(amt,S.base),cur:S.base,acc:'',date:ymd(today()),note:'Payday plan',ts:Date.now()},o),full&&d.cur!==S.base?b:null))}
+const planKey=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function planCsvText(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return ['Date,Loan,Amount,Set aside',...planRun().rows.flatMap(r=>r.pays.map(x=>[r.date,q(x.name),x.amt,x.hold?'Yes':''].join(',')))].join('\r\n')}
+function planImport(text){const R=parseCSV(text).filter(x=>x.some(c=>String(c).trim())),h=(R.shift()||[]).map(planKey),at=n=>h.indexOf(n),D=at('date'),N=at('loan'),A=at('amount'),H=at('setaside');
+ if(D<0||N<0||A<0)return toast('The file needs Date, Loan and Amount columns');
+ const F={},miss=new Set(),tot={},cnt={};let hold='',bad=0;
+ R.forEach(x=>{const d=S.debts.find(y=>planKey(y.name)===planKey(x[N])),dt=pDate(x[D],false),a=num(x[A]);if(!d){miss.add(String(x[N]).trim()||'blank');return}if(!dt||!(a>0)){bad++;return}
+  (F[dt]=F[dt]||{})[d.id]=(F[dt][d.id]||0)+a;tot[dt]=(tot[dt]||0)+a;if(H>=0&&/^y/i.test(String(x[H]||'').trim()))hold=d.id});
+ if(miss.size)return toast('No loan here called '+[...miss].join(', '));if(bad)return toast(bad+' row'+(bad>1?'s have':' has')+' a date or amount I can\'t read');
+ const ds=Object.keys(F).sort();if(!ds.length)return toast('No payments in that file');const o=S.plan||{};if(+o.saved>0&&o.hold!==hold)return toast('Tap Sent on the money set aside first');
+ const gap=ds.length>1?Math.round((pd(ds[1])-pd(ds[0]))/864e5):14;if(!Object.values(PEV).includes(gap)||ds.some((d,i)=>i&&Math.round((pd(d)-pd(ds[i-1]))/864e5)!==gap))return toast('Paydays need to be 7 or 14 days apart, with none missing');
+ Object.values(tot).forEach(v=>{v=rnd(v,S.base);cnt[v]=(cnt[v]||0)+1});const amt=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+ closeAll();commit('Plan imported: '+ds.length+' paydays',()=>{S.plan={amt,next:ds[0],every:gap===7?'Weekly':'Fortnightly',usual:o.usual||{},extra:0,big:null,hold,saved:+o.saved||0,kept:o.kept||[],fixed:F}})}
+$('planFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)try{planImport(await f.text())}catch(x){toast('Could not read that file')}});
 function planClick(b){
+ if(b.id==='planImp'){$('planFile').click();return 1}
+ if(b.id==='planCsv'){shareFile('Payday plan.csv',planCsvText(),'text/csv');return 1}
  if(b.id==='planDone'){const r=planRun().rows[0];if(!r)return 1;commit('Payday paid',()=>{const P=S.plan;r.pays.forEach(x=>{if(x.hold){P.saved=rnd((+P.saved||0)+x.amt,S.base);P.kept=[...(P.kept||[]),[ymd(today()),x.amt]].slice(-12)}else planLog(x.id,x.amt)});P.next=ymd(addD(pd(r.date),PEV[P.every]||14));const f=P.big&&S.debts.find(d=>d.id===P.big.id);
    if(f){const x=dueOn(f,pd(r.date)),got=(r.pays.find(y=>y.id===f.id)||{}).amt||0;if(pd(P.next)<=x&&P.big.amt-got>0)P.big={id:f.id,amt:P.big.amt};else P.big=null}P.extra=0});return 1}
  if(b.id==='planSent'){commit('Sent',()=>{planLog(S.plan.hold,+S.plan.saved,{sent:1});S.plan.saved=0});return 1}
