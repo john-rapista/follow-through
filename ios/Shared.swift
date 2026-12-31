@@ -39,8 +39,8 @@ extension Color {
 /// The two door panels, drawn from the same shapes as everywhere else.
 struct Door: View {
     var size: CGFloat
-    private struct Past: Shape { func path(in r: CGRect) -> Path { let k = r.width/100; var p = Path(); p.move(to: .init(x: 46*k, y: 8*k)); p.addLine(to: .init(x: 46*k, y: 80*k)); p.addLine(to: .init(x: 22*k, y: 80*k)); p.addLine(to: .init(x: 22*k, y: 32*k)); p.addArc(center: .init(x: 46*k, y: 32*k), radius: 24*k, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false); p.closeSubpath(); return p } }
-    private struct Ahead: Shape { func path(in r: CGRect) -> Path { let k = r.width/100; var p = Path(); p.move(to: .init(x: 54*k, y: 20*k)); p.addLine(to: .init(x: 78*k, y: 20*k)); p.addLine(to: .init(x: 78*k, y: 68*k)); p.addArc(center: .init(x: 54*k, y: 68*k), radius: 24*k, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false); p.closeSubpath(); return p } }
+    struct Past: Shape { func path(in r: CGRect) -> Path { let k = r.width/100; var p = Path(); p.move(to: .init(x: 46*k, y: 8*k)); p.addLine(to: .init(x: 46*k, y: 80*k)); p.addLine(to: .init(x: 22*k, y: 80*k)); p.addLine(to: .init(x: 22*k, y: 32*k)); p.addArc(center: .init(x: 46*k, y: 32*k), radius: 24*k, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false); p.closeSubpath(); return p } }
+    struct Ahead: Shape { func path(in r: CGRect) -> Path { let k = r.width/100; var p = Path(); p.move(to: .init(x: 54*k, y: 20*k)); p.addLine(to: .init(x: 78*k, y: 20*k)); p.addLine(to: .init(x: 78*k, y: 68*k)); p.addArc(center: .init(x: 54*k, y: 68*k), radius: 24*k, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false); p.closeSubpath(); return p } }
     var body: some View { ZStack { Past().fill(.white); Ahead().fill(Color.mint1) }.frame(width: size, height: size) }
 }
 

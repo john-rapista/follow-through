@@ -6,7 +6,8 @@ targets:
   Janus:
     type: application
     platform: iOS
-    sources: [JanusApp.swift, Workout.swift, Shared.swift, made/alarm.wav, made/Assets.xcassets]
+    sources: [JanusApp.swift, Workout.swift, Shared.swift, Widgets.swift, made/alarm.wav, made/Janus-Medium.ttf, made/Janus-Bold.ttf, made/Assets.xcassets]
+    entitlements: {path: made/Janus.entitlements, properties: {com.apple.security.application-groups: [group.nz.janus.app]}}
     dependencies: [{target: JanusLive}]
     settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: nz.janus.app, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon}}
     info:
@@ -15,6 +16,7 @@ targets:
         CFBundleDisplayName: Janus
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [Janus-Medium.ttf, Janus-Bold.ttf]
         UILaunchScreen: {UIColorName: Navy}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [audio]
@@ -27,7 +29,8 @@ targets:
   JanusLive:
     type: app-extension
     platform: iOS
-    sources: [Live.swift, Shared.swift]
+    sources: [Live.swift, Shared.swift, Widgets.swift, made/Janus-Medium.ttf, made/Janus-Bold.ttf]
+    entitlements: {path: made/JanusLive.entitlements, properties: {com.apple.security.application-groups: [group.nz.janus.app]}}
     settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: nz.janus.app.live, SKIP_INSTALL: YES}}
     info:
       path: made/Live-Info.plist
@@ -35,6 +38,7 @@ targets:
         CFBundleDisplayName: Janus
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [Janus-Medium.ttf, Janus-Bold.ttf]
         NSExtension: {NSExtensionPointIdentifier: com.apple.widgetkit-extension}
 schemes:
   Janus: {build: {targets: {Janus: all}}, run: {config: Release}}

@@ -2,7 +2,7 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-@main struct JanusBundle: WidgetBundle { var body: some Widget { JanusLive() } }
+@main struct JanusBundle: WidgetBundle { var body: some Widget { TickWidget(); DoorWidget(); NextWidget(); WeekWidget(); JanusLive() } }
 
 struct JanusLive: Widget {
     var body: some WidgetConfiguration {

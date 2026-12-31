@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 import WebKit
+import WidgetKit
 
 /// Janus on the iPhone: the same app as the website, with a real lock screen panel and alarm behind it.
 @main struct JanusApp: App {
@@ -11,8 +12,9 @@ import WebKit
     var body: some Scene {
         WindowGroup {
             Group {
-                if ProcessInfo.processInfo.arguments.contains("-panel") { PanelCheck() } else { Page().ignoresSafeArea() }
+                if ProcessInfo.processInfo.arguments.contains("-panel") { PanelCheck() } else if ProcessInfo.processInfo.arguments.contains("-widgets") { WidgetCheck() } else { Page().ignoresSafeArea() }
             }
+            .onOpenURL { u in if let p = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first?.value { Reminders.tapped(p) } }
             .onAppear { if ProcessInfo.processInfo.arguments.contains("-demo") { PanelCheck.start() } }
         }
         .onChange(of: phase) { _, p in if p == .active { Workout.shared.sync() } }
@@ -44,6 +46,7 @@ final class Browser: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScr
         c.userContentController.add(self, name: "janus")
         c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "janusFace")
         c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "janusRemind")
+        c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "janusWidget")
         // lets the page use Apple's own glass for its floating bars. Not a public setting, so it is skipped if a future iOS drops it.
         if c.preferences.responds(to: NSSelectorFromString("_setUseSystemAppearance:")) { c.preferences.setValue(true, forKey: "useSystemAppearance") }
         web = WKWebView(frame: view.bounds, configuration: c)
@@ -77,6 +80,7 @@ final class Browser: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScr
     /// Face ID for the app lock, where the page only hears yes or no, and reminders, which the phone keeps itself.
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage, replyHandler reply: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
         guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == home.host else { return reply(false, nil) }
+        if m.name == "janusWidget" { return reply(Self.widgets(m.body as? [String: Any] ?? [:]), nil) }
         if m.name == "janusRemind" {
             let d = m.body as? [String: Any] ?? [:]
             Task { reply(await Reminders.answer(d), nil) }
@@ -86,6 +90,20 @@ final class Browser: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScr
         guard x.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return reply(false, nil) }
         guard m.body as? String == "ask" else { return reply(true, nil) }
         x.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Open Janus") { ok, _ in DispatchQueue.main.async { reply(ok, nil) } }
+    }
+
+    /// What the widgets show comes from the page, and circles ticked on a widget go back to it.
+    private static func widgets(_ d: [String: Any]) -> Any {
+        if let s = d["snap"] as? String {
+            guard s != Box.store?.string(forKey: "snap") else { return true }
+            Box.store?.set(s, forKey: "snap"); WidgetCenter.shared.reloadAllTimelines()
+            NSLog("JANUS widgets: %@ %@", Box.shared ? "shared" : "not shared", String(s.count)); return true
+        }
+        if let k = d["ack"] as? [String: Any] {
+            var p = Box.ticks; for (x, v) in k where p[x] == (v as? NSNumber)?.intValue { p[x] = nil }
+            Box.ticks = p; return true
+        }
+        return Box.ticks
     }
 
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction) async -> WKNavigationActionPolicy {
