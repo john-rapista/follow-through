@@ -100,12 +100,14 @@ function recorded(){
   return r;
 }
 let rec={loaded:new Set(),money:new Set(),savings:new Set()};
-function pullLinks(){
+function pullLinks(dry){
   rec=recorded();let n=0;const S=startDate(),t=today();
   for(const h of habits())if(h.link&&rec[h.link])for(const d of rec[h.link]){const k='log/'+d+'/'+h.id;if(d>=S&&d<=t&&!kv[k]){kv[k]=[2,Date.now()];n++}}
+  if(dry)return n;
   if(n){persist();onChange()}
   const g=habits().find(h=>h.link==='loaded'),s=g&&t>=S?span(g,t):null;
   try{s&&s.target?localStorage.setItem('followthrough.goal',s.target):localStorage.removeItem('followthrough.goal')}catch(e){}
   return n;
 }
-
+/* for the iPhone widgets, which can be filled in from any of the three apps */
+globalThis.Core={habits,logged,dayPlan,weekScore,span,count,startDate,endDate,today,add,monday,fmt,pullLinks,fresh(){kv=load(KEY)||{}}};

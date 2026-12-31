@@ -36,8 +36,8 @@ window.Remind=(()=>{
   const paydays=()=>{const m=Object.keys(words().pay).filter(d=>d>=key(new Date())).sort(),h=habitPaydays();return m.length?[...m,...h.filter(d=>d>plus(m[m.length-1],7))]:h};
   const habitPaydays=()=>{const p=kv().get('meta/payday');if(!p)return[];const t=key(new Date()),end=plus(t,120);let x=p;while(x<t)x=plus(x,14);const o=[];for(;x<=end;x=plus(x,14))o.push(x);return o};
   const firsts=()=>{const d=new Date();return[1,2,3,4].map(i=>key(new Date(d.getFullYear(),d.getMonth()+i,1)))};
-  function plan(){const s=st(),o=[],sg=stages(),from=sg.length?sg[0].from:'2027-01-01';
-    for(const k of KINDS){if(!isOn(s,k))continue;const id=k[0],t=[time(s,k)];
+  function plan(more){const s=st(),o=[],sg=stages(),from=sg.length?sg[0].from:'2027-01-01';
+    for(const k of KINDS){if(!isOn(s,k)&&!(more&&more.includes(k[0])))continue;const id=k[0],t=[time(s,k)];
       if(id==='gym'&&!s.d.gym){(sg.some(p=>p.n)?sg:[{from,n:3}]).forEach(p=>{if(p.n)o.push({id,t,d:GYM[p.n],from:p.from,...(p.to?{to:p.to}:{})})});continue}
       if(id==='water'){o.push({id,t:water(s),d:ALL});continue}
       if(id==='due'){const D=read(DUE)||[];if(!D.length)continue;if(s.due!=='day')o.push({id:'due1',t,on:D.map(x=>plus(x,-1))});if(s.due!=='before')o.push({id:'due0',t:['09:00'],on:D});continue}
@@ -79,9 +79,15 @@ window.Remind=(()=>{
     if(id==='gym'){const q=h.all('habit/').find(x=>x.link==='loaded')||h.all('habit/').find(x=>x.id==='gym'),W=Object.values((read('loaded.data')||{}).workouts||{}).filter(w=>w&&w.start&&w.ex&&w.ex.length).sort((a,b)=>b.start-a.start),l=W[0];
       if(l&&key(new Date(l.start))===d||q&&did(d,q.id))return null;const g=q?goal(q):0,n=q?week(q.id):0;if(!s.d.gym&&g&&n>=g)return null;
       const last=l?'Last time: '+(l.name||'Workout')+', '+(plus(key(new Date(l.start)),6)>=t0?dn(key(new Date(l.start))):day(key(new Date(l.start))).toLocaleDateString('en-NZ',{day:'numeric',month:'long'})):'';
-      const b=[g?(n?n+' of '+g+' done this week':g+' to do this week'):'',last].filter(Boolean).map(dot).join(' ');return['Gym day',b||base[1]]}
-    if(/read|english|study|people/.test(id)){const q=H.find(x=>x.id===id);if(!q)return base;if(!due(q))return null;const n=week(id),g=goal(q);return[q.name,(n?n+' of '+g+' done this week.':g===1?'Once this week.':g+' times this week.')+(q.small?' Short on time? '+dot(q.small[0].toUpperCase()+q.small.slice(1)):'')]}
+      const b=[g?(n?n+' of '+g+' done this week':g+' to do this week'):'',last].filter(Boolean).map(dot).join(' ');return['Gym day',b||base[1],g?n+' of '+g:'',last.replace(/,[^,]*$/,'')]}
+    if(/read|english|study|people/.test(id)){const q=H.find(x=>x.id===id);if(!q)return base;if(!due(q))return null;const n=week(id),g=goal(q);return[q.name,(n?n+' of '+g+' done this week.':g===1?'Once this week.':g+' times this week.')+(q.small?' Short on time? '+dot(q.small[0].toUpperCase()+q.small.slice(1)):''),n+' of '+g]}
     return base}
+  /* for the Next up widget: the gym, payday, payments and any habits you have a reminder for, over the next ten days */
+  function upcoming(){const s=st(),o=[],now=Date.now(),t0=key(new Date()),end=plus(t0,10),W=words(),on=(d,h,m)=>{const x=day(d);x.setHours(h,m||0);return+x};
+    for(const p of plan(['gym','payday']))if(/^(gym|payday|read|english|study|people)$/.test(p.id))for(let d=t0;d<=end;d=plus(d,1)){if((p.from&&d<p.from)||(p.to&&d>p.to)||(p.on?!p.on.includes(d):p.d[(day(d).getDay()+6)%7]!=='1'))continue;
+      const t=p.t[0],at=on(d,+t.slice(0,2),+t.slice(3)),w=at>now&&tell(p,d,t);if(w)o.push({at,name:p.id==='gym'?'Gym':p.id==='payday'?'Payday':w[0],note:p.id==='payday'?'':w[2]||'',sub:w[3]||'',day:false,money:false,url:SAY[p.id][2]})}
+    for(const d of read(DUE)||[]){if(d<t0||d>end)continue;const at=on(d,23),py=W.pay[d]||[],l=(W.b[d]||[]).filter(x=>!py.some(q=>q[0]===x[0]));if(s.hide||!W.b[d])o.push({at,name:'Payment due',note:'',sub:'',day:true,money:true,url:'money.html'});else l.forEach(x=>o.push({at,name:x[0]+' due',note:x[1],sub:'',day:true,money:true,url:'money.html'}))}
+    return o.sort((a,b)=>a.at-b.at).slice(0,30)}
   const can=()=>!!NR||'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   const call=async b=>{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw 0;return r.json()};
   const live=()=>!!st().sub&&can()&&perm()==='granted';
@@ -137,5 +143,5 @@ window.Remind=(()=>{
   document.addEventListener('click',e=>{if(e.target.closest('[data-remind]')){e.preventDefault();e.stopPropagation();open()}},true);
   const state=()=>live()?'On for this device':'Not on yet';
   addEventListener('load',()=>setTimeout(push,2500));document.addEventListener('visibilitychange',()=>{if(!document.hidden)soon();else if(NR)push()});addEventListener('pagehide',()=>{if(NR)push()});
-  return{open,state,plan,due(d,w){const same=JSON.stringify(d)===JSON.stringify(read(DUE)||[]),as=!w||JSON.stringify(w)===JSON.stringify(read(WORDS));if(!same)write(DUE,d);if(!as)write(WORDS,w);if(!same||!as)soon()}};
+  return{open,state,plan,upcoming,due(d,w){const same=JSON.stringify(d)===JSON.stringify(read(DUE)||[]),as=!w||JSON.stringify(w)===JSON.stringify(read(WORDS));if(!same)write(DUE,d);if(!as)write(WORDS,w);if(!same||!as)soon()}};
 })();

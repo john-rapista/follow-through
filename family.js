@@ -1,5 +1,5 @@
 'use strict';
-window.FTV=49;
+window.FTV=50;
 const SIZE=[[.88,'Small'],[.94,'Medium'],[1,'Large']];
 /* Inside the real iPhone app, the floating bars are made of Apple's own glass. Everywhere else they keep the drawn version. */
 if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.janus&&window.CSS&&CSS.supports('-apple-visual-effect','-apple-system-glass-material'))document.documentElement.classList.add('glass');
